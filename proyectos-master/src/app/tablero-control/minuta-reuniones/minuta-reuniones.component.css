@@ -86,7 +86,7 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background .15s;
+  transition: background .15s, border-color .15s;
 }
 
 .mr-btn-primario {
@@ -109,6 +109,21 @@
 
 .mr-btn-secundario:hover {
   background: #e2eff7;
+}
+
+/* Botón sobre franja oscura */
+.mr-btn-franja {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font-size: 12px;
+}
+
+.mr-btn-franja:hover {
+  border-color: #f58941;
+  background: #f58941;
 }
 
 .mr-btn-link {
@@ -142,6 +157,7 @@
 }
 
 .mr-input-plano {
+  display: block;
   width: 100%;
   padding: 6px 8px;
   border: 1px solid transparent;
@@ -273,10 +289,10 @@
 /* ===== Cards ===== */
 .mr-card {
   margin-bottom: 14px;
-  border: 1px solid #e1e7ec;
+  border: 1px solid #d7dfe5;
   border-radius: 10px;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 40, 60, .04);
+  box-shadow: 0 1px 3px rgba(16, 40, 60, .06);
   overflow: hidden;
 }
 
@@ -301,6 +317,25 @@
 
 .mr-card-header h4 > .fa {
   color: #075f91;
+}
+
+/* Franja oscura para títulos */
+.mr-franja {
+  padding: 11px 16px 11px 14px;
+  border-bottom: 0;
+  border-left: 4px solid #f58941;
+  background: #1f3a4a;
+}
+
+.mr-franja h4 {
+  color: #fff;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+}
+
+.mr-franja h4 > .fa {
+  color: #f58941;
 }
 
 .mr-card-body {
@@ -355,29 +390,48 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
-  color: #24404f;
-  font-size: 13px;
+  margin: -12px -12px 10px;
+  padding: 8px 12px;
+  border-radius: 8px 8px 0 0;
+  background: #e1e9ef;
+  color: #1f3a4a;
+  font-size: 12px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.mr-asistentes-header > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mr-asistentes-header em {
-  margin-left: 4px;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 10px;
-  background: #e2eaf0;
-  color: #4f5d69;
+  background: #075f91;
+  color: #fff;
   font-style: normal;
   font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
 .mr-asistente {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
-  margin-bottom: 6px;
-  padding: 6px 8px;
-  border: 1px solid #e6ecf0;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d7dfe5;
+  border-left: 3px solid #075f91;
   border-radius: 8px;
   background: #fff;
 }
@@ -386,48 +440,57 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 34px;
-  height: 34px;
+  flex: 0 0 36px;
+  height: 36px;
   border-radius: 50%;
-  background: #dcebf5;
-  color: #075f91;
+  background: #1f3a4a;
+  color: #fff;
   font-weight: 700;
   font-size: 14px;
 }
 
 .mr-asistente-campos {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.mr-asistente-campos .mr-input-plano {
-  padding: 2px 6px;
+.mr-asis-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+}
+
+.mr-asis-campo > span {
+  color: #6b7681;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .4px;
 }
 
 .mr-asistente-nombre {
   font-weight: 600;
 }
 
-.mr-asistente-sub {
-  display: flex;
-  gap: 4px;
-}
-
-.mr-asistente-sub .mr-input-plano {
-  color: #6b7681;
-  font-size: 12px;
-}
-
 .mr-asistencia {
   flex: 0 0 auto;
-  height: 28px;
+  width: 120px;
+  height: 36px;
   padding: 0 8px;
-  border: 1px solid #d5dde3;
-  border-radius: 14px;
-  background: #fff;
   color: #6b7681;
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.mr-asistente .mr-btn-icono {
+  height: 36px;
 }
 
 .mr-asistencia.asis-presente { background: #e3f4d7; border-color: #c4e5ad; color: #3d7a12; }
@@ -438,25 +501,32 @@
 .mr-seccion-header {
   cursor: pointer;
   user-select: none;
+  transition: background .15s;
 }
 
-.mr-seccion-header:hover {
-  background: #fafcfd;
+/* Secciones: azul Trazas, distinto a la franja de Datos/Asistentes */
+.mr-seccion .mr-franja {
+  background: #075f91;
+}
+
+.mr-seccion .mr-seccion-header:hover {
+  background: #0a6ea8;
 }
 
 .mr-chevron {
   width: 12px;
   font-size: 11px;
-  color: #8a949d !important;
+  color: rgba(255, 255, 255, .7) !important;
 }
 
 .mr-contador {
   padding: 1px 8px;
   border-radius: 10px;
-  background: #eef2f5;
-  color: #4f5d69;
+  background: #f58941;
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0;
 }
 
 .mr-seccion-meta {
@@ -472,11 +542,21 @@
   table-layout: fixed;
 }
 
+/* Anchos: Comentario sin ancho fijo -> se queda con todo el espacio sobrante */
+.col-item        { width: 40px; }
+.col-alcance     { width: 15%; }
+.col-comentario  { }
+.col-responsable { width: 10%; }
+.col-fecha       { width: 128px; }
+.col-compromiso  { width: 15%; }
+.col-estado      { width: 112px; }
+.col-accion      { width: 38px; }
+
 .mr-tabla thead th {
   padding: 8px;
-  border-bottom: 1px solid #e6ecf0;
-  background: #f7f9fb;
-  color: #6b7681;
+  border-bottom: 2px solid #c9d5de;
+  background: #e8eef3;
+  color: #1f3a4a;
   font-size: 11px;
   font-weight: 700;
   text-align: left;
@@ -485,9 +565,52 @@
 }
 
 .mr-tabla tbody td {
+  height: 1px; /* permite que los campos usen height:100% de la fila */
   padding: 6px 4px;
-  border-bottom: 1px solid #f0f3f6;
+  border-bottom: 1px solid #e3e9ee;
   vertical-align: top;
+}
+
+/* Campos de la tabla: visibles, con borde, una línea */
+.mr-tabla .mr-input-plano {
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid #c6d8e5;
+  background: #eef5fa;
+  color: #1f3a4a;
+  box-shadow: none;
+}
+
+/* El comentario crece con el texto y define la altura de la fila */
+.mr-tabla textarea.mr-comentario {
+  height: 32px;
+  overflow: hidden;
+  resize: none;
+}
+
+/* El resto se estira a la altura de la fila */
+.mr-tabla textarea.mr-estira {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.mr-tabla .mr-input-plano:hover {
+  border-color: #9fbfd6;
+  background: #e5f0f8;
+}
+
+.mr-tabla .mr-input-plano:focus {
+  border-color: #075f91;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(7, 95, 145, .12);
+}
+
+.mr-tabla .mr-input-plano::placeholder {
+  color: #8ba3b5;
+}
+
+.mr-tabla tbody tr:nth-child(even) {
+  background: #fafbfc;
 }
 
 .mr-tabla tbody tr:last-child td {
@@ -495,17 +618,34 @@
 }
 
 .mr-tabla tbody tr:hover {
-  background: #fbfcfd;
+  background: #f3f8fb;
 }
 
-.col-item       { width: 46px; text-align: center !important; }
-.col-alcance    { width: 18%; }
-.col-comentario { width: 26%; }
-.col-responsable{ width: 13%; }
-.col-fecha      { width: 140px; }
-.col-compromiso { width: 20%; }
-.col-estado     { width: 120px; }
-.col-accion     { width: 44px; text-align: center; }
+.th-centro,
+.td-centro {
+  text-align: center !important;
+}
+
+.mr-tabla .mr-input-fecha {
+  height: 32px;
+  padding-left: 6px;
+  padding-right: 4px;
+}
+
+.mr-pill-select.mr-pill {
+  height: 32px;
+  margin-top: 0;
+}
+
+.mr-tabla .mr-num {
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
+}
+
+.mr-tabla .td-centro .mr-btn-icono {
+  margin-top: 2px;
+}
 
 .mr-num {
   display: inline-flex;
@@ -515,8 +655,8 @@
   height: 24px;
   margin-top: 4px;
   border-radius: 50%;
-  background: #eef2f5;
-  color: #4f5d69;
+  background: #1f3a4a;
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
 }
@@ -561,5 +701,10 @@
   .mr-grid-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mr-grid-asistentes { grid-template-columns: 1fr; }
   .mr-card-body.mr-sin-padding { overflow-x: auto; }
-  .mr-tabla { min-width: 960px; }
+  .mr-tabla { min-width: 1000px; }
+}
+
+@media (max-width: 700px) {
+  .mr-asistente { flex-wrap: wrap; }
+  .mr-asistente-campos { grid-template-columns: 1fr; flex-basis: 100%; order: 3; }
 }

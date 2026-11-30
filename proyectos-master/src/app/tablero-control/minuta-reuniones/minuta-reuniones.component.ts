@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, Input, OnChanges, SimpleChanges } from '@angular/core';
 
 export type EstadoMinuta = 'EN CURSO' | 'PENDIENTE' | 'APROBADO' | 'CERRADO' | 'RECHAZADO';
 
@@ -41,7 +41,7 @@ export interface Minuta {
   templateUrl: './minuta-reuniones.component.html',
   styleUrls: ['./minuta-reuniones.component.css']
 })
-export class MinutaReunionesComponent implements OnChanges {
+export class MinutaReunionesComponent implements OnChanges, AfterViewChecked {
   @Input() idSubProyecto: number;
   @Input() nombreSubProyecto: string;
   @Input() minutas: Minuta[] = [];
@@ -59,11 +59,33 @@ export class MinutaReunionesComponent implements OnChanges {
   minutaActual: Minuta = null;
   colapsadas: { [titulo: string]: boolean } = {};
 
+  private pendienteAjuste = true;
+
+  constructor(private el: ElementRef) {}
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.minutas || changes.nombreSubProyecto) {
       if (!this.minutas) { this.minutas = []; }
       this.minutaActual = this.minutas.length ? this.minutas[this.minutas.length - 1] : null;
+      this.pendienteAjuste = true;
     }
+  }
+
+  ngAfterViewChecked(): void {
+    if (!this.pendienteAjuste) { return; }
+    this.pendienteAjuste = false;
+    const areas: NodeListOf<HTMLTextAreaElement> =
+      this.el.nativeElement.querySelectorAll('textarea.mr-comentario');
+    for (let i = 0; i < areas.length; i++) {
+      this.ajustarAltura(areas[i]);
+    }
+  }
+
+  /** Ajusta la altura del comentario a su contenido (define la altura de la fila). */
+  ajustarAltura(area: HTMLTextAreaElement): void {
+    if (!area) { return; }
+    area.style.height = 'auto';
+    area.style.height = Math.max(area.scrollHeight + 2, 32) + 'px';
   }
 
   nuevaMinuta(): void {
@@ -88,11 +110,13 @@ export class MinutaReunionesComponent implements OnChanges {
     this.minutas = [...this.minutas, minuta];
     this.minutaActual = minuta;
     this.colapsadas = {};
+    this.pendienteAjuste = true;
   }
 
   seleccionarMinuta(numero: string | number): void {
     const n = Number(numero);
     this.minutaActual = this.minutas.find(m => m.numero === n) || null;
+    this.pendienteAjuste = true;
   }
 
   agregarAsistente(lista: AsistenteMinuta[], empresa = ''): void {
@@ -106,14 +130,17 @@ export class MinutaReunionesComponent implements OnChanges {
   agregarItem(seccion: SeccionMinuta): void {
     seccion.items.push(this.itemVacio(this.minutaActual ? this.minutaActual.fecha : this.hoy()));
     this.colapsadas[seccion.titulo] = false;
+    this.pendienteAjuste = true;
   }
 
   quitarItem(seccion: SeccionMinuta, index: number): void {
     seccion.items.splice(index, 1);
+    this.pendienteAjuste = true;
   }
 
   toggleSeccion(seccion: SeccionMinuta): void {
     this.colapsadas[seccion.titulo] = !this.colapsadas[seccion.titulo];
+    this.pendienteAjuste = true;
   }
 
   contarEstado(seccion: SeccionMinuta, estado: EstadoMinuta): number {
