@@ -49,6 +49,32 @@
   gap: 8px;
 }
 
+/* Estado de guardado */
+.mr-guardado {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mr-guardado .fa-circle { font-size: 8px; }
+.mr-guardado-pendiente { color: #b34700; }
+.mr-guardado-guardando { color: #6b7681; }
+.mr-guardado-guardado  { color: #3d7a12; }
+.mr-guardado-error     { color: #b42318; }
+
+.mr-btn-guardar {
+  height: 34px;
+  font-size: 13px;
+}
+
+.mr-cargando {
+  margin: 10px 0 0 !important;
+}
+
 /* ===== Controles base ===== */
 .mr-control {
   width: 100%;

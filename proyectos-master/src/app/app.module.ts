@@ -92,6 +92,7 @@ import { sVis_ProyectoMatriz } from './services/sVis_ProyectoMatriz.service';
 import { sVis_Proyectos } from './services/sVis_Proyectos.service';
 import { sVis_SubProyecto } from './services/sVis_SubProyecto.service';
 import { ProgramaSsoComponent } from './Proyectos/programa-sso/programa-sso.component';
+import { ProgramaCalidadComponent } from './Proyectos/programa-calidad/programa-calidad.component';
 import { MinutaReunionesComponent } from './tablero-control/minuta-reuniones/minuta-reuniones.component';
 
 const route = [
@@ -315,6 +316,7 @@ const route = [
     ConsolidadoHhComponent,
     EstadisticasSsoComponent,
     ProgramaSsoComponent,
+    ProgramaCalidadComponent,
     MinutaReunionesComponent
   ],
   imports: [

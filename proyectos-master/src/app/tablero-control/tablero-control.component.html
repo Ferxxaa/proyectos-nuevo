@@ -68,6 +68,10 @@
               (click)="PestProgramas()"><b>Programas SSO/MA</b></a>
           </li>
           <li class="nav-item">
+            <a class="nav-link" id="TabProgramaCalidad" data-toggle="tab" role="tab" style="cursor: pointer;"
+              (click)="PestProgramaCalidad()"><b>Programa Calidad</b></a>
+          </li>
+          <li class="nav-item">
             <a class="nav-link" id="TabMinutas" data-toggle="tab" role="tab" style="cursor: pointer;"
               (click)="PestMinutas()"><b>Minuta Reuniones</b></a>
           </li>
@@ -319,6 +323,15 @@
             <app-programa-sso [idSubProyecto]="SubProyecto?.idSubProyecto" [editable]="!esCliente"
               [nombreSubProyecto]="SubProyecto?.nombreSubProyecto"
               [puedeValidar]="puedeValidarPrograma"></app-programa-sso>
+          </div>
+        </div>
+
+         <!-- PROGRAMA DE CALIDAD -->
+        <div class="row" *ngIf="rowProgramaCalidad">
+          <div class="col-lg-12">
+            <app-programa-calidad [idSubProyecto]="SubProyecto?.idSubProyecto" [editable]="!esCliente"
+              [nombreSubProyecto]="SubProyecto?.nombreSubProyecto"
+              [puedeValidar]="puedeValidarPrograma"></app-programa-calidad>
           </div>
         </div>
 

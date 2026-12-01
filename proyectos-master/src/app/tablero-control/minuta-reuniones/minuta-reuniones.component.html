@@ -1,4 +1,5 @@
-<section class="minuta-reuniones" [attr.data-subproyecto-id]="idSubProyecto">
+<section class="minuta-reuniones" [attr.data-subproyecto-id]="idSubProyecto"
+         (input)="marcarCambios()" (change)="marcarCambios()">
   <header class="minuta-reuniones-encabezado">
     <span class="minuta-reuniones-icono" aria-hidden="true">
       <i class="fa fa-users"></i>
@@ -9,9 +10,21 @@
     </div>
 
     <div class="minuta-reuniones-acciones">
+      <span class="mr-guardado" *ngIf="estadoGuardado" [ngClass]="'mr-guardado-' + estadoGuardado">
+        <ng-container [ngSwitch]="estadoGuardado">
+          <ng-container *ngSwitchCase="'pendiente'"><i class="fa fa-circle"></i> Cambios sin guardar</ng-container>
+          <ng-container *ngSwitchCase="'guardando'"><i class="fa fa-spinner fa-spin"></i> Guardando...</ng-container>
+          <ng-container *ngSwitchCase="'guardado'"><i class="fa fa-check"></i> Guardado</ng-container>
+          <ng-container *ngSwitchCase="'error'"><i class="fa fa-exclamation-triangle"></i> Error al guardar</ng-container>
+        </ng-container>
+      </span>
+      <button type="button" class="mr-btn mr-btn-secundario mr-btn-guardar" *ngIf="minutaActual" (click)="guardarAhora()">
+        <i class="fa fa-floppy-o"></i> Guardar
+      </button>
       <select *ngIf="minutas.length" class="mr-control mr-select-minuta"
               [ngModel]="minutaActual?.numero"
-              (ngModelChange)="seleccionarMinuta($event)">
+              (ngModelChange)="seleccionarMinuta($event)"
+              (change)="$event.stopPropagation()">
         <option *ngFor="let m of minutas" [value]="m.numero">Minuta N° {{m.numero}} · {{m.fecha | date:'dd/MM/yyyy'}}</option>
       </select>
       <button type="button" class="mr-btn mr-btn-primario" (click)="nuevaMinuta()">
@@ -20,8 +33,14 @@
     </div>
   </header>
 
+  <!-- Cargando -->
+  <div class="minuta-reuniones-vacio" *ngIf="cargando">
+    <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+    <p class="mr-cargando">Cargando minutas...</p>
+  </div>
+
   <!-- Vacío -->
-  <div class="minuta-reuniones-vacio" *ngIf="!minutaActual">
+  <div class="minuta-reuniones-vacio" *ngIf="!cargando && !minutaActual">
     <i class="fa fa-file-text-o" aria-hidden="true"></i>
     <h4>Minutas de reuniones</h4>
     <p>Este espacio corresponde a las reuniones de este subproyecto.</p>

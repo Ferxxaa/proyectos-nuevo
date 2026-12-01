@@ -2368,3 +2368,5 @@ thead .pan-fijo-1, thead .pan-fijo-2 { z-index: 3; }
 .fila-grupo-hh .dia-hh:focus { box-shadow: 0 0 0 2px rgba(245, 137, 65, .3); }
 .fila-grupo-hh .hh-seccion-total { background: #fff3e8; color: #c9651a; }
 .psso-leyenda .dia-hh.con-hh { border-color: #e07b24; background: #f58941; color: #fff; }
+/* título + subproyecto corridos un poco a la derecha */
+.psso-header .psso-titulo { margin-left: 14px; }

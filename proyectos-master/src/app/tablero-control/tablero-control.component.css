@@ -334,6 +334,7 @@ h2{
 #TabEstadisticasHH,
 #TabEstadisticasSSO,
 #TabProgramas,
+#TabProgramaCalidad,
 #TabMinutas {
   background-color: #7C8C82 !important;
   color: white !important;
@@ -348,6 +349,7 @@ h2{
 #TabEstadisticasHH:hover,
 #TabEstadisticasSSO:hover,
 #TabProgramas:hover,
+#TabProgramaCalidad:hover,
 #TabMinutas:hover {
   background-color: #95A49B !important; /* Gris verdoso intermedio al hover */
   color: white !important;
@@ -370,6 +372,8 @@ h2{
 #TabEstadisticasSSO.active:hover,
 #TabProgramas.active,
 #TabProgramas.active:hover,
+#TabProgramaCalidad.active,
+#TabProgramaCalidad.active:hover,
 #TabMinutas.active,
 #TabMinutas.active:hover {
   background-color: #36443C !important;
