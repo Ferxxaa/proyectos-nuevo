@@ -9,8 +9,8 @@
       <span class="sso-icono"><i class="fa" [ngClass]="consolidadoHistorico ? 'fa-shield' : iconoVista" aria-hidden="true"></i></span>
       <div>
         <span class="sso-kicker" *ngIf="consolidadoHistorico">ANÁLISIS DE PROYECTOS</span>
-        <h5>{{consolidadoHistorico ? 'Consolidado SSO, MA e INCS' : tituloVista}}</h5>
-        <p *ngIf="consolidadoHistorico">Estadísticas SSO y MA, incidentes y programación de toda la empresa</p>
+        <h5>{{consolidadoHistorico ? 'Consolidado SSO, MA, INCS y Calidad' : tituloVista}}</h5>
+        <p *ngIf="consolidadoHistorico">Estadísticas SSO y MA, incidentes, programación y calidad de toda la empresa</p>
         <p *ngIf="!consolidadoHistorico" class="sso-subproyecto">{{nombreSubProyecto}}</p>
       </div>
     </div>
@@ -608,7 +608,13 @@
         <button type="button" [class.activa]="consolidadoVista === 'prog'" [attr.aria-pressed]="consolidadoVista === 'prog'" (click)="consolidadoVista = 'prog'">
           <i class="fa fa-calendar-check-o" aria-hidden="true"></i> Consolidado programación SSO/MA
         </button>
+        <button type="button" [class.activa]="consolidadoVista === 'cal'" [attr.aria-pressed]="consolidadoVista === 'cal'" (click)="consolidadoVista = 'cal'">
+          <i class="fa fa-check-circle" aria-hidden="true"></i> Consolidado Programa Calidad
+        </button>
       </div>
+
+      <!-- ===== Consolidado Programa de Calidad: cumplimiento de todas las obras ===== -->
+      <app-consolidado-calidad *ngIf="consolidadoVista === 'cal'"></app-consolidado-calidad>
 
       <!-- ===== Consolidado programación SSO/MA: una sola hoja, SSO y MA en paralelo por mes, todas las obras ===== -->
       <app-programa-sso *ngIf="consolidadoVista === 'prog'" tipoPrograma="ANUAL" [soloAnual]="true" [editable]="true">
