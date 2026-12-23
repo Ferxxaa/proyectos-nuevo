@@ -15,7 +15,7 @@ declare var $: any;
 declare var Swal: any;
 
 // Backend Node (Express) donde viven los archivos estándar. NO es el IIS :1234.
-const NODE_URL = 'http://trazas-nbi.com:3800/api/';
+const NODE_URL = 'https://api-proyectos-761693669403.us-central1.run.app/api/';
 
 @Component({
   selector: 'app-archios-estandar',

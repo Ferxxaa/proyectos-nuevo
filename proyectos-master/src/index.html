@@ -20,58 +20,37 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@9"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@claviska/jquery-minicolors@2.3.6/jquery.minicolors.css">
 </head>
 
 <body>
     <app-root></app-root>
-    <!-- common app js -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/jquery/dist/jquery.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/jquery-pjax/jquery.pjax.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/tether/dist/js/tether.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/util.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/collapse.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/dropdown.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/modal.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/button.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/tooltip.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/bootstrap/js/dist/alert.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/slimScroll/jquery.slimscroll.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/widgster/widgster.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/pace.js/pace.js" data-pace-options='{ "target": ".content-wrap", "ghostTime": 1000 }'></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/jquery-touchswipe/jquery.touchSwipe.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/bootstrap-fix/button.js"></script>
 
-    <!-- common app js -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js"></script>
+    <!-- TEMPORAL: librerias desde CDN mientras trazas-nbi.com/Bootstrap no responde.
+         Faltan settings.js y app.js, que son propios de la plantilla. -->
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery-slimscroll@1.3.8/jquery.slimscroll.min.js"></script>
 
-    <!-- Datepicket -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/moment/min/moment.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/eonasdan-bootstrap-datetimepicker/build/js/bootstrap-datetimepicker.min.js"></script>
+    <!-- Datepicker -->
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/min/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/eonasdan-bootstrap-datetimepicker@4.17.47/build/js/bootstrap-datetimepicker.min.js"></script>
 
     <!-- Calendario -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/fullcalendar/fullcalendar.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@3.10.5/dist/fullcalendar.min.js"></script>
 
     <!-- Colorpicker -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/jquery.minicolors.js"></script>
-    <link href="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/css/jquery.minicolors.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@claviska/jquery-minicolors@2.3.6/jquery.minicolors.min.js"></script>
 
-    <!--Graficos -->
-    <!-- page specific libs -->
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/jquery.sparkline/index.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/d3/d3.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/rickshaw/rickshaw.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/raphael/raphael-min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/flot.animator/jquery.flot.animator.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/flot/jquery.flot.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/flot-orderBars/js/jquery.flot.orderBars.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/flot/jquery.flot.selection.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/flot/jquery.flot.time.js"></script>
-
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/nvd3/build/nv.d3.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/morris.js/morris.min.js"></script>
-    <script src="http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/vendor/jquery.easy-pie-chart/dist/jquery.easypiechart.min.js"></script>
-
+    <!-- Graficos -->
+    <script src="https://cdn.jsdelivr.net/npm/jquery-sparkline@2.4.0/jquery.sparkline.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@3.5.17/d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/raphael@2.3.0/raphael.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flot@0.8.3/jquery.flot.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flot@0.8.3/jquery.flot.selection.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flot@0.8.3/jquery.flot.time.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/nvd3@1.8.6/build/nv.d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/morris.js@0.5.0/morris.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/easy-pie-chart@2.1.7/dist/jquery.easypiechart.min.js"></script>
 </body>
 
 </html>

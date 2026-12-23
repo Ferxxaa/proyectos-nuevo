@@ -231,7 +231,7 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
   }
 
   cargaPerfiles() {
-    let urlBase: string = 'http://trazas-nbi.com:1234/api/';
+    let urlBase: string = 'https://back-nest-finanzas-761693669403.us-central1.run.app/api/';
     let controlador: string = 'UsuariosPerfiles/';
     let urlFull: string = urlBase + controlador;
 

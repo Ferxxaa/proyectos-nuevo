@@ -54,7 +54,7 @@ export class VerBitacoraComponent implements OnInit, OnDestroy {
   url: string;
 
   // Base del Node de archivos antiguo (solo para bitácoras previas a Firebase)
-  private readonly NODE_BASE: string = 'http://trazas-nbi.com:3800/api/';
+  private readonly NODE_BASE: string = 'https://api-proyectos-761693669403.us-central1.run.app/api/';
 
   // IDs únicos por instancia (Proyectos / SSOMA / Calidad están en la misma página)
   private readonly uid: string = 'vb' + (++contadorInstancias);

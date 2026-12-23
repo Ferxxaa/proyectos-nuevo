@@ -15,8 +15,8 @@ export class MainComponent implements OnInit {
   nav:boolean=localStorage.hasOwnProperty('usuario');
 
   constructor(private router:Router) { 
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
     this.header=localStorage.hasOwnProperty('usuario');
     this.nav=localStorage.hasOwnProperty('usuario');
     if (this.header == false){

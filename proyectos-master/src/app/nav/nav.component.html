@@ -3,7 +3,7 @@
     <div class="js-sidebar-content">
         <header class="logo hidden-sm-down">
             <a href="Home">
-                <img src="http://trazas-nbi.com/Imagenes/NBILOGO.png">
+                <img src="/assets/Images/NBILOGO.png" style="max-width: 100%; height: auto;">
             </a>
         </header>
         <!-- main notification links are placed inside of .sidebar-nav -->
@@ -20,10 +20,10 @@
                         <a [routerLink]="['/Home']" routerLinkActive="router-link-active">Home</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Usuarios'" (click)="bloquearAcceso($event)">Administración de Usuarios</a>
+                        <a [attr.href]="Cliente ? null : '/Usuarios'" (click)="bloquearAcceso($event)">Administración de Usuarios</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Perfiles'" (click)="bloquearAcceso($event)">Perfiles de Usuarios</a>
+                        <a [attr.href]="Cliente ? null : '/Perfiles'" (click)="bloquearAcceso($event)">Perfiles de Usuarios</a>
                     </li>
                 </ul>
             </li>
@@ -54,16 +54,16 @@
                 </a>
                 <ul class="collapse" id="sidebar-Proyectos" [class.menu-bloqueado]="Cliente">
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Proyectos-ProyectoMatriz'" (click)="bloquearAcceso($event)">Proyecto Matriz</a>
+                        <a [attr.href]="Cliente ? null : '/Proyectos-ProyectoMatriz'" (click)="bloquearAcceso($event)">Proyecto Matriz</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Proyectos-Proyecto'" (click)="bloquearAcceso($event)">Proyectos</a>
+                        <a [attr.href]="Cliente ? null : '/Proyectos-Proyecto'" (click)="bloquearAcceso($event)">Proyectos</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Proyectos-SubProyecto'" (click)="bloquearAcceso($event)">Sub-Proyectos</a>
+                        <a [attr.href]="Cliente ? null : '/Proyectos-SubProyecto'" (click)="bloquearAcceso($event)">Sub-Proyectos</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Configuracion-SubProyecto'" (click)="bloquearAcceso($event)">Ritmos</a>
+                        <a [attr.href]="Cliente ? null : '/Configuracion-SubProyecto'" (click)="bloquearAcceso($event)">Ritmos</a>
                     </li>
                 </ul>
             </li>
@@ -76,16 +76,16 @@
                 </a>
                 <ul class="collapse" id="sidebar-Validacion" aria-expanded="false" style="height: 0px;" [class.menu-bloqueado]="Cliente">
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Proyectos-ValidarProyecto'" (click)="bloquearAcceso($event)">Validación Proyecto</a>
+                        <a [attr.href]="Cliente ? null : '/Proyectos-ValidarProyecto'" (click)="bloquearAcceso($event)">Validación Proyecto</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Proyectos-ValidarSubProyectos'" (click)="bloquearAcceso($event)">Validación Subproyectos</a>
+                        <a [attr.href]="Cliente ? null : '/Proyectos-ValidarSubProyectos'" (click)="bloquearAcceso($event)">Validación Subproyectos</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Configuracion-ValidacionSubProyecto'" (click)="bloquearAcceso($event)">Validación Ritmos</a>
+                        <a [attr.href]="Cliente ? null : '/Configuracion-ValidacionSubProyecto'" (click)="bloquearAcceso($event)">Validación Ritmos</a>
                     </li>
                     <li>
-                        <a [attr.href]="Cliente ? null : 'http://proyectos.trazas-nbi.com/Validacion-Cierre'" (click)="bloquearAcceso($event)">Validación Cierre</a>
+                        <a [attr.href]="Cliente ? null : '/Validacion-Cierre'" (click)="bloquearAcceso($event)">Validación Cierre</a>
                     </li>
                 </ul>
             </li>
@@ -98,7 +98,7 @@
                 </a>
                 <ul class="collapse" id="sidebar-MisProyectos">
                     <li>
-                        <a href="http://proyectos.trazas-nbi.com/Proyectos-MisProyectos">Mis Proyectos</a>
+                        <a href="/Proyectos-MisProyectos">Mis Proyectos</a>
                     </li>
                     
                    <!--  <li>
@@ -153,7 +153,7 @@
             <div id="sidebar-tareas-accordion">
                 <ul class="sidebar-nav">
                     <li>
-                        <a href="http://proyectos.trazas-nbi.com/Ver-Tareas">
+                        <a href="/Ver-Tareas">
                             Mis Tareas
                             <span class="icon">
                                 <i class="fa fa-tasks"></i>
@@ -161,7 +161,7 @@
                         </a>
                     </li>
                     <li>
-                        <a href="http://proyectos.trazas-nbi.com/Calendario-Tareas">
+                        <a href="/Calendario-Tareas">
                             Calendario
                             <span class="icon">
                                 <i class="fa fa-calendar"></i>

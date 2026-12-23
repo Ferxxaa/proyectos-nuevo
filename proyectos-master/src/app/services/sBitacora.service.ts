@@ -194,7 +194,7 @@ export class sBitacora{
                 }
             }
 
-            xhr.open('POST', 'http://trazas-nbi.com:3800/api/' + 'adjuntarBitacora', true);
+            xhr.open('POST', 'https://api-proyectos-761693669403.us-central1.run.app/api/' + 'adjuntarBitacora', true);
             xhr.send(formData);
         });
     }

@@ -22,7 +22,7 @@ declare var jQuery: any;
 declare var $: any;
 declare var Swal: any;
 
-const URL_VIS_CALENDARIO = 'http://trazas-nbi.com:1234/api/Vis_Calendario';
+const URL_VIS_CALENDARIO = 'https://back-nest-finanzas-761693669403.us-central1.run.app/api/Vis_Calendario';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -194,8 +194,8 @@ export class CalendarioTareasComponent implements OnInit {
     }, 100);
 
     try {
-      $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
-      $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
+      // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
+      // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
     } catch (e) { }
 
     this.restaurarPreferencias();

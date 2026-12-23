@@ -4,10 +4,9 @@
 // The list of which env maps to which file can be found in `.angular-cli.json`.
 
 export const environment = {
-  production: false,
-  url: "http://trazas-nbi.com:1234/api/",
-  // node: "http://localhost:1234/api/",
-  node: "http://trazas-nbi.com:1234/api/",
-  iva:0.19,
+  production: true,
+  url: "https://api-proyectos-761693669403.us-central1.run.app/api/",
+  node: "https://api-proyectos-761693669403.us-central1.run.app/api/",
+  iva: 0.19,
   boleta: 0.1075
 };

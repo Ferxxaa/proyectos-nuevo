@@ -45,7 +45,7 @@ export class HomeComponent implements OnInit {
      var me = this;
      this.Proyectos=[];
     $.ajax({
-      url: "http://trazas-nbi.com:1234/api/SubProyectoCalculado/GetSubProyectoCalculadoByIdUsuarioCoordinador/CalculadoCoordinador=2"
+      url: "https://back-nest-finanzas-761693669403.us-central1.run.app/api/SubProyectoCalculado/GetSubProyectoCalculadoByIdUsuarioCoordinador/CalculadoCoordinador=2"
     }).then(function(data) {
       data.forEach(element => {
         //console.log("Lo devuelto por la funcion es: " + me.ReporteSP(element))
@@ -68,8 +68,8 @@ export class HomeComponent implements OnInit {
       }
     }, 100);
 
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
     
     this.status=true;
     $('#content').attr('class','content foo');
@@ -77,7 +77,7 @@ export class HomeComponent implements OnInit {
     this.CargaDatosReporteSP()
 
     $.ajax({
-      url: "http://trazas-nbi.com:1234/api/Tarea/GetTareaByidUsuarioResponsable/idUsuarioResponsable=1"
+      url: "https://back-nest-finanzas-761693669403.us-central1.run.app/api/Tarea/GetTareaByidUsuarioResponsable/idUsuarioResponsable=1"
       }).then(function(data) {
         $('#lblTareasPendientes').append(data.length);
         $('#lblTarPen').append(data.length);

@@ -24,7 +24,7 @@ export class sVis_UsuarioPersona{
     }
 
     getVis_UsuarioPersonabyidUsuario(_idUsuario:number): Observable<any>{
-        return this._http.get(configuracion.url+'Vis_UsuarioPersona/GetVis_UsuarioPersonabyidUsuario/idUsuario='+_idUsuario).map((res: Response) => res.json());
+        return this._http.get(configuracion.url+'Vis_UsuarioPersona').map((res: Response) => (res.json() || []).filter((x: any) => String(x.idusuario) === String(_idUsuario)).map((x: any) => { x.idUsuario = x.idusuario; return x; }));
     }
 
     getVis_UsuarioPersonabynombre(_nombre:string): Observable<any>{

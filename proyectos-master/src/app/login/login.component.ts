@@ -51,7 +51,7 @@ export class LoginComponent implements OnInit {
   Entrar(form: NgForm): void {
     this.Load = true;
     this.error = true;
-    this._http.get('http://trazas-nbi.com:1234/api/Usuario/GetUsuarioBynombreUsuario/nombreusuario=' + form.value.txtuser)
+    this._http.get('https://back-nest-finanzas-761693669403.us-central1.run.app/api/Usuario/GetUsuarioBynombreUsuario/nombreusuario=' + form.value.txtuser)
       //return this._http.get('http://localhost:2188/api/usuario/')
       .map((res: Response) => res.json())
       .subscribe(usuario => {

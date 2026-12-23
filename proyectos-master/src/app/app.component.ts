@@ -33,8 +33,8 @@ export class AppComponent {
   }
 
   ngOnInit() {
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
-    $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/settings.js");
+    // $.getScript("http://trazas-nbi.com/Bootstrap/ajax-bootstrap4/js/app.js");
   }
 
 }

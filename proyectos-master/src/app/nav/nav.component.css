@@ -377,3 +377,65 @@ a.sidebar-section-grafico:focus {
     from { transform: scale(0.9); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
 }
+
+/* ============================================================
+   Menú lateral cerrado con el botón ☰: queda la barra angosta
+   solo con los íconos. La clase la pone nav.component.ts
+   ============================================================ */
+#sidebar.menu-cerrado {
+    width: 50px !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    transition: none !important;
+}
+
+#sidebar.menu-cerrado .js-sidebar-content {
+    width: 50px !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+}
+
+#sidebar.menu-cerrado .logo {
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+}
+
+/* Con el menú cerrado se ve solo el cubo: el texto "nbi" queda recortado */
+#sidebar.menu-cerrado .logo a {
+    display: block !important;
+    width: 34px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    text-align: left !important;
+}
+
+#sidebar.menu-cerrado .logo img {
+    display: block !important;
+    width: 110px !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+}
+
+#sidebar.menu-cerrado .sidebar-nav-title {
+    visibility: hidden;
+}
+
+#sidebar.menu-cerrado .collapse,
+#sidebar.menu-cerrado .collapsing {
+    display: none !important;
+}
+
+/* El texto queda transparente para no cambiar el alto de cada botón */
+#sidebar.menu-cerrado .sidebar-nav > li > a {
+    color: transparent !important;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+/* Abierto solo mientras el mouse está encima: queda por sobre el contenido */
+#sidebar.menu-asomado {
+    transition: none !important;
+    box-shadow: 4px 0 12px rgba(0, 0, 0, 0.35);
+}

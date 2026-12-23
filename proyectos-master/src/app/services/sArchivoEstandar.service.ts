@@ -12,7 +12,7 @@ declare var jQuery: any;
 declare var $: any;
 
 // Backend Node (Express). NO usar environment.node/url (IIS :1234).
-const NODE_URL = 'http://trazas-nbi.com:3800/api/';
+const NODE_URL = 'https://api-proyectos-761693669403.us-central1.run.app/api/';
 
 // Respaldo en Firebase
 const COLECCION_FS = 'archivosEstandar';

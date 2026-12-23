@@ -93,7 +93,7 @@ export class HallazgoOperacionalComponent implements OnInit, OnDestroy {
 
   private unsubscribeTareas: (() => void) | null = null;
   private unsubscribeBitacoras: (() => void) | null = null;
-  private readonly urlPerfiles = 'http://trazas-nbi.com:1234/api/UsuariosPerfiles/GetUsuariosPerfilesByIdUsuario/IdUsuario=';
+  private readonly urlPerfiles = 'https://back-nest-finanzas-761693669403.us-central1.run.app/api/UsuariosPerfiles/GetUsuariosPerfilesByIdUsuario/IdUsuario=';
 
   constructor(
     private http: Http,

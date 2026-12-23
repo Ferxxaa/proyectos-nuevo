@@ -9,7 +9,7 @@ import { Observable } from 'rxjs/Observable';
 // environment.node quedó apuntando a :1234 y el ASP.NET no responde el preflight OPTIONS → error CORS.
 // Se fija la URL aquí (igual que se hizo con AdjuntarArchivo de la Bitácora) para no tocar
 // environment.node de forma global y no romper otros servicios que lo usan.
-const URL_NODE_CORREO = 'http://trazas-nbi.com:3800/api/';
+const URL_NODE_CORREO = 'https://api-proyectos-761693669403.us-central1.run.app/api/';
 
 @Injectable()
 

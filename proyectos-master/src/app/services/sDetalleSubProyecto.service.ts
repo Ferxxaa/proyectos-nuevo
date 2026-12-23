@@ -24,19 +24,19 @@ export class sDetalleSubProyecto{
     }
 
     getDetalleSubProyectobyidDetalleSubProyecto(_idDetalleSubProyecto:number): Observable<any>{
-        return this._http.get(configuracion.url+'DetalleSubProyecto/GetDetalleSubProyectobyidDetalleSubProyecto/idDetalleSubProyecto='+_idDetalleSubProyecto).map((res: Response) => res.json());
+        return this._http.get('https://api-proyectos-761693669403.us-central1.run.app/api/DetalleSubProyecto/GetDetalleSubProyectobyidDetalleSubProyecto/idDetalleSubProyecto='+_idDetalleSubProyecto).map((res: Response) => res.json());
     }
 
     getDetalleSubProyectobyidSubProyecto(_idSubProyecto:number): Observable<any>{
-        return this._http.get(configuracion.url+'DetalleSubProyecto/GetDetalleSubProyectobyidSubProyecto/idSubProyecto='+_idSubProyecto).map((res: Response) => res.json());
+        return this._http.get('https://api-proyectos-761693669403.us-central1.run.app/api/DetalleSubProyecto/GetDetalleSubProyectobyidSubProyecto/idSubProyecto='+_idSubProyecto).map((res: Response) => res.json());
     }
 
     asyncDetalleSubProyectobyidSubProyecto(_idSubProyecto:number){
-        return this._http.get(configuracion.url+'DetalleSubProyecto/GetDetalleSubProyectobyidSubProyecto/idSubProyecto='+_idSubProyecto).map((res: Response) => res.json()).toPromise();
+        return this._http.get('https://api-proyectos-761693669403.us-central1.run.app/api/DetalleSubProyecto/GetDetalleSubProyectobyidSubProyecto/idSubProyecto='+_idSubProyecto).map((res: Response) => res.json()).toPromise();
     }
 
     getDetalleSubProyectobyidEtapa(_idEtapa:number): Observable<any>{
-        return this._http.get(configuracion.url+'DetalleSubProyecto/GetDetalleSubProyectobyidEtapa/idEtapa='+_idEtapa).map((res: Response) => res.json());
+        return this._http.get('https://api-proyectos-761693669403.us-central1.run.app/api/DetalleSubProyecto/GetDetalleSubProyectobyidEtapa/idEtapa='+_idEtapa).map((res: Response) => res.json());
     }
 
     getDetalleSubProyectobyduracion(_duracion:number): Observable<any>{
