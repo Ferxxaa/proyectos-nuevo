@@ -1,0 +1,70 @@
+<section class="widget bitacora-form">
+    <header class="bitacora-form-header" *ngIf="!ocultarEncabezado">
+        <h5 style="color: white;">
+            <i class="fa fa-pencil-square-o" aria-hidden="true"></i>
+            <strong> Nueva entrada a Bitácora</strong>
+            <span class="bitacora-subproyecto">
+                {{SubProyecto.nombreSubProyecto}}
+            </span>
+        </h5>
+    </header>
+    <div class="widget-body">
+        <form #CForm="ngForm" (ngSubmit)="Agregar(CForm)">
+            <fieldset class="bitacora-form-fields">
+                <legend></legend>
+                <div class="form-group bitacora-priority-row">
+                    <label for="drdPrioridad" class="form-control-label">Prioridad <span class="required-mark">*</span></label>
+                    <select id="drdPrioridad" class="dropdown-toggle select2-chosen-2 form-control requiered"
+                        [(ngModel)]="Bitacora.idPrioridad" name="drdPrioridad" appSelectValidator
+                        [disabled]="soloLectura">
+                        <option value=0 selected>--- Seleccione una opción ---</option>
+                        <option *ngFor="let Prioridad of Prioridades" value={{Prioridad.idPrioridad}}>{{Prioridad.nombrePrioridad}}</option>
+                    </select>
+                </div>
+                <div class="form-group bitacora-description-group">
+                    <label for="txtBitacora" class="form-control-label">Descripción <span class="required-mark">*</span></label>
+                    <textarea id="txtBitacora" class="form-control requiered" [(ngModel)]="Bitacora.descripcion"
+                        name="txtBitacora" required [disabled]="soloLectura"
+                        placeholder="Escribe aquí el detalle de la bitácora..."></textarea>
+                </div>
+                <div class="form-group bitacora-attachment-group">
+                    <label class="form-control-label" for="fileupload1">Archivo adjunto <span class="optional-mark">(opcional)</span></label>
+                    <div class="bitacora-file-control">
+                        <div class="bitacora-file-input">
+                            <span class="bitacora-file-name" id="NombreArch"></span>
+                            <label class="bitacora-file-button" for="fileupload1">
+                                <i class="fa fa-paperclip" aria-hidden="true"></i>
+                                <span>Adjuntar archivo</span>
+                            </label>
+                            <input id="fileupload1" class="bitacora-file-native" type="file" name="fileupload1"
+                                (change)="NombreArchivo()" [disabled]="soloLectura">
+                        </div>
+
+                        <!-- Aviso de nombre de archivo -->
+                        <div *ngIf="!soloLectura" class="bitacora-file-notice">
+                            <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                            <strong>Importante:</strong> el nombre del archivo debe ir <strong>sin tildes, sin ñ ni caracteres especiales</strong>
+                            (#, &amp;, %, ´, etc.). Solo letras, números, espacios, guion (-), guion bajo (_), puntos y paréntesis.
+                            Tamaño máximo: 25 MB.
+                            <br>
+                            <span>Ej.: <b>PPT Reunion de obra T9.pdf</b> en vez de <b>PPT Reunión de obra T9.pdf</b></span>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="form-actions bitacora-form-actions">
+                <button ID="btnCrearArea" class="btn btn-success" [disabled]="(!CForm.valid && loader) || soloLectura">
+                    <i class="fa fa-plus" aria-hidden="true"></i> Agregar bitácora
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Loader  -->
+    <div class="loader animated fadeIn handle" *ngIf="Loading" style="position: absolute;">
+        <span class="spinner">
+      <i class="fa fa-spinner fa-spin"></i>
+    </span>
+    </div>
+
+</section>

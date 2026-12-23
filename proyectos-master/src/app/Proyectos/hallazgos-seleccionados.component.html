@@ -1,0 +1,126 @@
+<app-main></app-main>
+
+<div class="content-wrap">
+  <main id="content" role="main" class="content">
+    <section class="widget hs-pagina">
+
+      <!-- Encabezado -->
+      <div class="hs-cabecera">
+        <div class="hs-titulo">
+          <span class="hs-icono"><i class="fa fa-exclamation-circle" aria-hidden="true"></i></span>
+          <div>
+            <span class="hs-kicker">Control de hallazgos</span>
+            <h2>Hallazgos Consolidados</h2>
+            <p>Hallazgos de los sub-proyectos seleccionados en Mis Proyectos</p>
+          </div>
+        </div>
+        <a class="hs-btn-volver" [routerLink]="['/Proyectos-MisProyectos']">
+          <i class="fa fa-arrow-left" aria-hidden="true"></i> Volver a Mis Proyectos
+        </a>
+      </div>
+
+      <div class="hs-cuerpo">
+
+        <div class="hs-cargando" *ngIf="cargando">
+          <i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando hallazgos...
+        </div>
+
+        <ng-container *ngIf="!cargando">
+
+          <!-- Barra: resumen + interruptor de hallazgos de oficina -->
+          <div class="hs-barra">
+            <div class="hs-resumen">
+              <div><strong>{{grupos.length}}</strong> <span>{{grupos.length === 1 ? 'proyecto' : 'proyectos'}}</span></div>
+              <div><strong>{{subProyectos.length}}</strong> <span>{{subProyectos.length === 1 ? 'sub-proyecto' : 'sub-proyectos'}}</span></div>
+            </div>
+            <label class="hs-switch" [class.activo]="incluirHallazgosOperacionales">
+              <input type="checkbox" [(ngModel)]="incluirHallazgosOperacionales"
+                     (change)="guardarInclusionHallazgosOperacionales()">
+              <span class="hs-switch-pista"><i></i></span>
+              <span class="hs-switch-texto">Incluir hallazgos operacionales de oficina</span>
+            </label>
+          </div>
+
+          <div class="hs-vacio" *ngIf="subProyectos.length === 0 && !incluirHallazgosOperacionales">
+            <i class="fa fa-folder-open-o" aria-hidden="true"></i>
+            <strong>No hay sub-proyectos seleccionados</strong>
+            <p>Márcalos en la columna "Hallazgo" de Mis Proyectos, o activa los hallazgos operacionales de oficina.</p>
+            <a class="hs-btn" [routerLink]="['/Proyectos-MisProyectos']"><i class="fa fa-arrow-left" aria-hidden="true"></i> Ir a Mis Proyectos</a>
+          </div>
+
+          <!-- Hallazgos operacionales (oficina) -->
+          <section class="hs-grupo hs-grupo-oficina" *ngIf="incluirHallazgosOperacionales">
+            <button type="button" class="hs-grupo-cab" (click)="alternarHallazgosOperacionales()"
+                    [attr.aria-expanded]="hallazgosOperacionalesExpandido">
+              <span class="hs-grupo-nombre">
+                <i class="fa hs-chevron" [ngClass]="hallazgosOperacionalesExpandido ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+                <span class="hs-grupo-icono hs-icono-oficina"><i class="fa fa-building-o" aria-hidden="true"></i></span>
+                <span>
+                  <small>Oficina</small>
+                  <strong>Hallazgos operacionales</strong>
+                </span>
+              </span>
+              <span class="hs-chip">Control de oficina</span>
+            </button>
+            <div class="hs-grupo-cuerpo" *ngIf="hallazgosOperacionalesExpandido">
+              <app-control-hallazgos
+                [esOficina]="true"
+                [ocultarFormulario]="true"
+                [soloLectura]="false">
+              </app-control-hallazgos>
+            </div>
+          </section>
+
+          <!-- Un grupo por proyecto -->
+          <div class="hs-grupos" *ngIf="subProyectos.length">
+            <section class="hs-grupo" *ngFor="let grupo of grupos">
+              <button type="button" class="hs-grupo-cab" (click)="alternarGrupo(grupo)" [attr.aria-expanded]="grupo.expandido">
+                <span class="hs-grupo-nombre">
+                  <i class="fa hs-chevron" [ngClass]="grupo.expandido ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+                  <span class="hs-grupo-icono"><i class="fa fa-folder-o" aria-hidden="true"></i></span>
+                  <span>
+                    <small>Proyecto {{grupo.idProyecto}}</small>
+                    <strong>{{grupo.nombreProyecto}}</strong>
+                  </span>
+                </span>
+                <span class="hs-chip hs-chip-azul">
+                  {{grupo.subProyectos.length}} {{grupo.subProyectos.length === 1 ? 'sub-proyecto' : 'sub-proyectos'}}
+                </span>
+              </button>
+
+              <div class="hs-lista" *ngIf="grupo.expandido">
+                <div class="hs-item" *ngFor="let item of grupo.subProyectos" [class.abierto]="item.expandido">
+                  <button type="button" class="hs-item-cab" (click)="alternarSubProyecto(item)"
+                          [attr.aria-expanded]="item.expandido"
+                          [attr.aria-label]="(item.expandido ? 'Ocultar' : 'Ver') + ' control de hallazgos de ' + item.subProyecto.nombreSubProyecto">
+                    <span class="hs-item-nombre">
+                      <span class="hs-item-icono"><i class="fa fa-map-marker" aria-hidden="true"></i></span>
+                      <span>
+                        <small>Sub-proyecto</small>
+                        <strong>{{item.subProyecto.nombreSubProyecto}}</strong>
+                      </span>
+                    </span>
+                    <span class="hs-item-accion">
+                      <i class="fa" [ngClass]="item.expandido ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+                      {{item.expandido ? 'Ocultar hallazgos' : 'Ver hallazgos'}}
+                    </span>
+                  </button>
+
+                  <div class="hs-item-cuerpo" *ngIf="item.expandido">
+                    <app-control-hallazgos
+                      [idProyecto]="item.subProyecto.idProyecto"
+                      [nombreProyecto]="item.subProyecto.nombreSubProyecto"
+                      [subProyectoSeleccionado]="item.subProyecto"
+                      [ocultarFormulario]="true"
+                      [soloLectura]="false">
+                    </app-control-hallazgos>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+  </main>
+</div>

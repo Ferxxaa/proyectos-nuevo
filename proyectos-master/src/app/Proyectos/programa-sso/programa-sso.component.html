@@ -1,0 +1,1035 @@
+<div class="psso">
+
+  <!-- Encabezado -->
+  <header class="psso-header">
+    <div class="psso-titulo">
+      <span class="psso-icono"><i class="fa" [ngClass]="esAnual ? 'fa-bar-chart' : (esConsolidado ? 'fa-pie-chart' : 'fa-calendar-check-o')" aria-hidden="true"></i></span>
+      <div>
+        <h5>{{ soloAnual ? 'Consolidado programación ' + textoTipoAnual + ' · ' + textoAnioAnual : (esAnual ? 'Cumplimiento de programas SSO-MA · ' + textoAnioAnual : (esConsolidado ? 'Consolidado del mes · SSO y MA' : 'Programa de Actividades ' + (esMA ? 'MA' : 'SSO'))) }}</h5>
+        <p class="psso-subproyecto" *ngIf="nombreSubProyecto">{{nombreSubProyecto}}</p>
+        <p>Programación mensual y control de cumplimiento</p>
+      </div>
+    </div>
+    <div class="psso-tipos" role="tablist" aria-label="Tipo de programa" *ngIf="!soloAnual">
+      <button type="button" role="tab" [attr.aria-selected]="!esMA && !esConsolidado && !esAnual"
+              [class.activo]="!esMA && !esConsolidado && !esAnual" (click)="seleccionarTipoPrograma('SSO')">
+        Programa de actividades SSO
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="esMA"
+              [class.activo]="esMA" (click)="seleccionarTipoPrograma('MA')">
+        Programa de actividades MA
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="esConsolidado"
+              [class.activo]="esConsolidado" (click)="seleccionarTipoPrograma('CONSOLIDADO')">
+        <i class="fa fa-pie-chart" aria-hidden="true"></i> Consolidado del mes
+      </button>
+    </div>
+    <div class="psso-anio">
+      <button type="button" class="psso-flecha" (click)="cambiarAnio(-1)" title="Año anterior"><i class="fa fa-chevron-left"></i></button>
+      <span [class.psso-anio-off]="esAnual && todosAnios">{{ anio }}</span>
+      <button type="button" class="psso-flecha" (click)="cambiarAnio(1)" title="Año siguiente"><i class="fa fa-chevron-right"></i></button>
+      <button *ngIf="esAnual" type="button" class="psso-todos" [class.activo]="todosAnios" (click)="alternarTodosAnios()"
+              title="Ver todas las obras de todos los años">
+        <i class="fa fa-calendar" aria-hidden="true"></i> Todos
+      </button>
+      <button *ngIf="esAnual" type="button" class="psso-btn excel psso-excel-anio" (click)="exportarAnualExcel()"
+              [disabled]="cargando || !filasVista.length" title="Descargar el consolidado en Excel">
+        <i class="fa fa-file-excel-o"></i> Descargar Excel
+      </button>
+    </div>
+  </header>
+
+  <!-- Pestañas de meses -->
+  <div class="psso-meses" role="tablist" aria-label="Mes del programa" *ngIf="!esAnual">
+    <button type="button" *ngFor="let m of meses; let i = index"
+            class="psso-mes"
+            role="tab"
+            [attr.aria-selected]="mesSel === i + 1"
+            [class.activo]="mesSel === i + 1"
+            [class.con-datos]="tieneMes(i + 1)"
+            [class.actual]="esMesActual(i + 1)"
+            [title]="'Programa ' + m + ' ' + anio + (tieneMes(i + 1) ? ' (creado)' : ' (sin programa)')"
+            (click)="seleccionarMes(i + 1)">
+      <span class="mes-nombre">
+        {{ m }}
+        <i class="mes-hoy" *ngIf="esMesActual(i + 1)" title="Mes actual"></i>
+      </span>
+      <span class="mes-estado">
+        <ng-container *ngIf="tieneMes(i + 1)"><i class="fa fa-check-circle" aria-hidden="true"></i> Creado</ng-container>
+        <ng-container *ngIf="!tieneMes(i + 1)">Sin programa</ng-container>
+      </span>
+    </button>
+  </div>
+
+  <div *ngIf="cargando" class="psso-cargando">
+    <div class="psso-spinner"></div> Cargando programa...
+  </div>
+
+  <!-- Mes sin programa -->
+  <!-- ===================== Consolidado del mes (SSO + MA) ===================== -->
+  <ng-container *ngIf="!cargando && esConsolidado && consolidado">
+
+    <!-- Tarjetas principales -->
+    <div class="pcon-tarjetas">
+      <div class="pcon-tarjeta pcon-global">
+        <span class="pcon-etiqueta">Cumplimiento global · {{ meses[mesSel - 1] }} {{ anio }}</span>
+        <strong [ngClass]="'txt-' + claseSemaforo(pctConsolidado)">{{ pctConsolidado === null ? '-' : pctConsolidado + '%' }}</strong>
+        <div class="psso-barra grande"><i [ngClass]="claseSemaforo(pctConsolidado)" [style.width.%]="pctConsolidado || 0"></i></div>
+        <small>{{ realConsolidado | number:'1.0-2' }} realizadas de {{ progConsolidado }} programadas (SSO + MA)</small>
+      </div>
+
+      <div class="pcon-tarjeta" *ngFor="let r of [consolidado.sso, consolidado.ma]" [ngClass]="'pcon-' + r.tipo">
+        <div class="pcon-tarjeta-cab">
+          <span class="pcon-etiqueta"><i class="fa" [ngClass]="r.tipo === 'MA' ? 'fa-leaf' : 'fa-shield'" aria-hidden="true"></i> Programa {{ r.tipo }}</span>
+          <span class="psso-badge" [ngClass]="r.existe ? 'badge-' + r.estado : 'badge-sin'">{{ r.textoEstado }}</span>
+        </div>
+        <strong [ngClass]="'txt-' + claseSemaforo(r.pct)">{{ r.pct === null ? '-' : r.pct + '%' }}</strong>
+        <div class="psso-barra grande"><i [ngClass]="claseSemaforo(r.pct)" [style.width.%]="r.pct || 0"></i></div>
+        <small *ngIf="r.existe">{{ r.totalCtrl | number:'1.0-2' }} de {{ r.totalProg }} · promedio por ítem {{ r.promedioItems === null ? '-' : r.promedioItems + '%' }}</small>
+        <small *ngIf="!r.existe">No hay programa {{ r.tipo }} para este mes</small>
+        <button type="button" class="psso-link pcon-ver" (click)="verPrograma(r.tipo)">Ver programa {{ r.tipo }} <i class="fa fa-arrow-right"></i></button>
+      </div>
+    </div>
+
+    <!-- Detalle por ítem -->
+    <div class="pcon-columnas">
+      <section class="pcon-panel" *ngFor="let r of [consolidado.sso, consolidado.ma]" [ngClass]="'pcon-' + r.tipo">
+        <h6><i class="fa" [ngClass]="r.tipo === 'MA' ? 'fa-leaf' : 'fa-shield'" aria-hidden="true"></i> Cumplimiento por ítem · {{ r.tipo }}</h6>
+        <p class="pcon-vacio" *ngIf="!r.existe">Sin programa {{ r.tipo }} en {{ meses[mesSel - 1] }}.</p>
+        <table class="pcon-tabla" *ngIf="r.existe">
+          <colgroup>
+            <col><col class="pcon-c-num"><col class="pcon-c-num"><col class="pcon-col-pct">
+          </colgroup>
+          <thead>
+            <tr><th>Ítem</th><th>Prog.</th><th>Real.</th><th class="pcon-col-pct">Cumplimiento</th></tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let g of r.grupos">
+              <tr class="pcon-fila-grupo">
+                <td>{{ g.nombre }}</td>
+                <td>{{ g.prog }}</td>
+                <td>{{ g.real | number:'1.0-2' }}</td>
+                <td class="pcon-col-pct">
+                  <div class="pcon-avance">
+                    <div class="psso-barra"><i [ngClass]="claseSemaforo(g.pct)" [style.width.%]="g.pct || 0"></i></div>
+                    <span class="pct" [ngClass]="claseSemaforo(g.pct)">{{ g.pct === null ? 'Sin programar' : g.pct + '%' }}</span>
+                  </div>
+                </td>
+              </tr>
+              <tr class="pcon-fila-seccion" *ngFor="let s of g.secciones">
+                <td>{{ s.nombre }}</td>
+                <td>{{ s.prog }}</td>
+                <td>{{ s.real | number:'1.0-2' }}</td>
+                <td class="pcon-col-pct">
+                  <div class="pcon-avance">
+                    <div class="psso-barra"><i [ngClass]="claseSemaforo(s.pct)" [style.width.%]="s.pct || 0"></i></div>
+                    <span class="pct" [ngClass]="claseSemaforo(s.pct)">{{ s.pct === null ? 'Sin programar' : s.pct + '%' }}</span>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+
+        <!-- Consumos del programa (solo MA: agua, combustible, residuos) -->
+        <div class="pcon-extras" *ngIf="r.existe && r.consumos.length">
+          <div class="pcon-extra pcon-consumo" *ngFor="let c of r.consumos">
+            <span>{{ c.etiqueta }}</span>
+            <strong>{{ c.valor | number:'1.0-2' }} <small>{{ c.unidad }}</small></strong>
+          </div>
+        </div>
+
+        <!-- Total: siempre pegado abajo, así queda a la misma altura en SSO y MA -->
+        <table class="pcon-tabla pcon-tabla-total" *ngIf="r.existe">
+          <colgroup>
+            <col><col class="pcon-c-num"><col class="pcon-c-num"><col class="pcon-col-pct">
+          </colgroup>
+          <tbody>
+            <tr>
+              <td>Total {{ r.tipo }}</td>
+              <td>{{ r.totalProg }}</td>
+              <td>{{ r.totalCtrl | number:'1.0-2' }}</td>
+              <td class="pcon-col-pct">{{ r.pct === null ? '-' : r.pct + '%' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </ng-container>
+
+  <!-- ===================== Consolidado anual (todas las obras) ===================== -->
+  <ng-container *ngIf="!cargando && esAnual && anual">
+
+    <!-- Indicadores -->
+    <div class="pan-resumen" [class.pan-resumen-uno]="tipoAnual">
+      <div class="pan-kpi pan-kpi-sso" *ngIf="tipoAnual !== 'MA'">
+        <span class="pan-kpi-tit"><i class="fa fa-shield" aria-hidden="true"></i> Promedio SSO {{ textoAnioAnual }}</span>
+        <strong>{{ totalSSOAnual === null ? '-' : (totalSSOAnual | number:'1.0-1') + '%' }}</strong>
+        <div class="pan-meta-barra" title="Meta 90%">
+          <i [style.width.%]="totalSSOAnual || 0"></i>
+          <em></em>
+        </div>
+        <small class="pan-meta-txt" [class.ok]="totalSSOAnual >= 90">{{ textoMeta(totalSSOAnual) }}</small>
+      </div>
+      <div class="pan-kpi pan-kpi-ma" *ngIf="tipoAnual !== 'SSO'">
+        <span class="pan-kpi-tit"><i class="fa fa-leaf" aria-hidden="true"></i> Promedio MA {{ textoAnioAnual }}</span>
+        <strong>{{ totalMAAnual === null ? '-' : (totalMAAnual | number:'1.0-1') + '%' }}</strong>
+        <div class="pan-meta-barra" title="Meta 90%">
+          <i [style.width.%]="totalMAAnual || 0"></i>
+          <em></em>
+        </div>
+        <small class="pan-meta-txt" [class.ok]="totalMAAnual >= 90">{{ textoMeta(totalMAAnual) }}</small>
+      </div>
+      <div class="pan-kpi">
+        <span class="pan-kpi-tit"><i class="fa fa-building-o" aria-hidden="true"></i> Obras con programa</span>
+        <strong>{{ filasVista.length }}</strong>
+        <small>{{ todosAnios ? 'filas obra · año' : 'en ' + anio }}</small>
+      </div>
+      <div class="pan-kpi" [class.pan-kpi-alerta]="pendientesVista > 0">
+        <span class="pan-kpi-tit"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> Falta revisión</span>
+        <strong>{{ pendientesVista }}</strong>
+        <small>{{ pendientesVista === 1 ? 'programa sin validar' : 'programas sin validar' }}</small>
+      </div>
+    </div>
+
+    <div class="psso-vacio" *ngIf="!filasVista.length">
+      <i class="fa fa-bar-chart" aria-hidden="true"></i>
+      <strong>{{ errorAnual ? 'No se pudo cargar el consolidado' : 'No hay programas ' + (tipoAnual || 'SSO ni MA') + ' en ' + textoAnioAnual }}</strong>
+      <p *ngIf="errorAnual">Revisa la consola: puede faltar permiso para leer programaSSO / programaMA.</p>
+    </div>
+
+    <!-- Tabla: una fila por obra, SSO y MA por mes -->
+    <div class="pan-marco" *ngIf="filasVista.length">
+      <div class="pan-scroll">
+        <table class="pan-tabla" [class.pan-tabla-uno]="tipoAnual" [class.pan-tabla-ma]="tipoAnual === 'MA'">
+          <colgroup>
+            <col class="pan-c-num">
+            <col class="pan-c-obra">
+            <col *ngFor="let col of columnasVista" class="pan-c-mes">
+            <col class="pan-c-total" *ngIf="tipoAnual !== 'MA'">
+            <col class="pan-c-total" *ngIf="tipoAnual !== 'SSO'">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="pan-num pan-fijo-1" rowspan="2">N°</th>
+              <th class="pan-obra pan-fijo-2" rowspan="2">Obras {{ todosAnios ? '· año' : anio }}</th>
+              <th *ngFor="let m of mesesCortos; let i = index" [attr.colspan]="tipoAnual ? 1 : 2" class="pan-mes" [class.pan-mes-actual]="esMesActual(i + 1)">{{ m }}</th>
+              <th [attr.colspan]="tipoAnual ? 1 : 2" class="pan-mes pan-total-cab">Total</th>
+            </tr>
+            <tr>
+              <th *ngFor="let col of columnasVista" class="pan-sub" [ngClass]="col.tipo === 'MA' ? 'pan-sub-ma' : 'pan-sub-sso'"
+                  [class.pan-mes-actual]="esMesActual(col.mes)" [class.pan-col-vacia]="!colConDato(col.mes, col.tipo)">{{ col.tipo }}</th>
+              <th class="pan-sub pan-sub-sso pan-total-cab" *ngIf="tipoAnual !== 'MA'">SSO</th>
+              <th class="pan-sub pan-sub-ma pan-total-cab" *ngIf="tipoAnual !== 'SSO'">MA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasVista; let n = index" [class.pan-fila-actual]="f.actual">
+              <td class="pan-num pan-fijo-1">{{ n + 1 }}</td>
+              <td class="pan-obra pan-fijo-2" [title]="f.nombre">
+                <span><b class="pan-anio-chip" *ngIf="todosAnios">{{ f.anio }}</b>{{ f.nombre }}</span>
+                <em *ngIf="f.actual">este subproyecto</em>
+              </td>
+              <td *ngFor="let c of celdasVista(f)" class="pan-celda" [class.pan-col-ma]="c.tipo === 'MA'"
+                  [class.pan-mes-actual]="esMesActualFila(f, c.mes)" [class.pan-col-vacia]="!colConDato(c.mes, c.tipo)"
+                  [class.pan-clic]="f.actual && c.existe" [title]="tituloCeldaAnual(f, c)" (click)="abrirDesdeAnual(f, c)">
+                <span class="pan-chip" [ngClass]="claseCeldaAnual(c)" *ngIf="c.existe">
+                  {{ c.pct === null ? 's/p' : (c.pct | number:'1.0-0') + '%' }}
+                  <i *ngIf="c.pendiente" class="pan-pend" aria-hidden="true"></i>
+                </span>
+              </td>
+              <td class="pan-total pan-total-sso" *ngIf="tipoAnual !== 'MA'">
+                <span class="pan-chip" [ngClass]="claseCeldaAnual({ tipo: 'SSO', existe: true, pct: f.totalSSO })" *ngIf="f.totalSSO !== null">{{ f.totalSSO | number:'1.0-1' }}%</span>
+                <span class="pan-guion" *ngIf="f.totalSSO === null">-</span>
+              </td>
+              <td class="pan-total pan-total-ma" *ngIf="tipoAnual !== 'SSO'">
+                <span class="pan-chip" [ngClass]="claseCeldaAnual({ tipo: 'MA', existe: true, pct: f.totalMA })" *ngIf="f.totalMA !== null">{{ f.totalMA | number:'1.0-1' }}%</span>
+                <span class="pan-guion" *ngIf="f.totalMA === null">-</span>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="pan-fijo-1"></td>
+              <td class="pan-obra pan-fijo-2">Total por mes</td>
+              <td *ngFor="let c of totalesMesVista" class="pan-pie" [ngClass]="c.tipo === 'MA' ? 'pan-pie-ma' : 'pan-pie-sso'"
+                  [class.pan-mes-actual]="esMesActual(c.mes)" [class.pan-col-vacia]="!colConDato(c.mes, c.tipo)">
+                <span class="pan-chip pan-chip-pie" [ngClass]="claseCeldaAnual(c)" *ngIf="c.pct !== null">{{ c.pct | number:'1.0-0' }}%</span>
+              </td>
+              <td class="pan-pie pan-pie-sso pan-pie-total" *ngIf="tipoAnual !== 'MA'">{{ totalSSOAnual === null ? '-' : (totalSSOAnual | number:'1.0-1') + '%' }}</td>
+              <td class="pan-pie pan-pie-ma pan-pie-total" *ngIf="tipoAnual !== 'SSO'">{{ totalMAAnual === null ? '-' : (totalMAAnual | number:'1.0-1') + '%' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="pan-leyenda-tabla">
+        <span><i class="pan-chip pan-sso-n3" *ngIf="tipoAnual !== 'MA'"></i><i class="pan-chip pan-ma-n3" *ngIf="tipoAnual !== 'SSO'"></i> 90% o más</span>
+        <span><i class="pan-chip pan-sso-n2" *ngIf="tipoAnual !== 'MA'"></i><i class="pan-chip pan-ma-n2" *ngIf="tipoAnual !== 'SSO'"></i> 50% – 89%</span>
+        <span><i class="pan-chip pan-sso-n1" *ngIf="tipoAnual !== 'MA'"></i><i class="pan-chip pan-ma-n1" *ngIf="tipoAnual !== 'SSO'"></i> Menos de 50%</span>
+        <span><i class="pan-chip pan-sin"></i> s/p = sin días programados</span>
+        <span><i class="pan-pend pan-pend-ley"></i> Programa sin validar</span>
+      </div>
+    </div>
+
+    <!-- Cumplimiento por obra (promedio del año) -->
+    <section class="pan-grafico pan-obras" *ngIf="rankingObras.length">
+      <div class="pan-grafico-cab">
+        <h6>Cumplimiento por obra <small>promedio de sus meses · {{ todosAnios ? 'todos los años' : anio }}</small></h6>
+        <div class="pan-leyenda">
+          <span *ngIf="tipoAnual !== 'MA'"><i class="pan-ley-sso"></i> SSO</span>
+          <span *ngIf="tipoAnual !== 'SSO'"><i class="pan-ley-ma"></i> MA</span>
+          <span class="pan-ley-meta"><i></i> Meta 90%</span>
+        </div>
+      </div>
+      <div class="pan-obra-fila" *ngFor="let o of rankingObras; let n = index">
+        <span class="pan-obra-pos" [class.top]="n === 0">{{ n + 1 }}</span>
+        <span class="pan-obra-nom" [title]="o.nombre"><b class="pan-anio-chip" *ngIf="todosAnios">{{ o.anio }}</b>{{ o.nombre }}</span>
+        <div class="pan-obra-barras">
+          <div class="pan-obra-barra" *ngIf="tipoAnual !== 'MA'">
+            <div class="pan-obra-pista"><i class="pan-obra-sso" [style.width.%]="o.sso || 0"></i><em></em></div>
+            <b class="pan-obra-val pan-obra-val-sso">{{ o.sso === null ? '-' : (o.sso | number:'1.0-1') + '%' }}</b>
+          </div>
+          <div class="pan-obra-barra" *ngIf="tipoAnual !== 'SSO'">
+            <div class="pan-obra-pista"><i class="pan-obra-ma" [style.width.%]="o.ma || 0"></i><em></em></div>
+            <b class="pan-obra-val pan-obra-val-ma">{{ o.ma === null ? '-' : (o.ma | number:'1.0-1') + '%' }}</b>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gráfico: promedio de todas las obras por mes -->
+    <section class="pan-grafico" *ngIf="filasVista.length">
+      <div class="pan-grafico-cab">
+        <h6>Cumplimiento {{ tipoAnual || 'SSO y MA' }} {{ todosAnios ? '· todos los años' : anio }} <small>promedio de las obras{{ todosAnios ? ' y años' : '' }}</small></h6>
+        <div class="pan-leyenda">
+          <span *ngIf="tipoAnual !== 'MA'"><i class="pan-ley-sso"></i> SSO</span>
+          <span *ngIf="tipoAnual !== 'SSO'"><i class="pan-ley-ma"></i> MA</span>
+          <span class="pan-ley-meta"><i></i> Meta 90%</span>
+        </div>
+      </div>
+      <div class="pan-grafico-area">
+        <div class="pan-eje">
+          <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
+        </div>
+        <div class="pan-barras">
+          <div class="pan-linea-meta" title="Meta 90%"><span>90%</span></div>
+          <div class="pan-grupo" *ngFor="let m of mesesCortos; let i = index" [class.pan-mes-actual]="esMesActual(i + 1)"
+               [class.pan-grupo-vacio]="grupoVacio(i)">
+            <div class="pan-par">
+              <div class="pan-barra pan-barra-sso" *ngIf="tipoAnual !== 'MA' && totalesMesAnual[i * 2].pct !== null"
+                   [style.height.%]="totalesMesAnual[i * 2].pct"
+                   [title]="m + ' SSO: ' + totalesMesAnual[i * 2].pct + '%'">
+                <b>{{ totalesMesAnual[i * 2].pct | number:'1.0-0' }}%</b>
+              </div>
+              <div class="pan-barra pan-barra-ma" *ngIf="tipoAnual !== 'SSO' && totalesMesAnual[i * 2 + 1].pct !== null"
+                   [style.height.%]="totalesMesAnual[i * 2 + 1].pct"
+                   [title]="m + ' MA: ' + totalesMesAnual[i * 2 + 1].pct + '%'">
+                <b>{{ totalesMesAnual[i * 2 + 1].pct | number:'1.0-0' }}%</b>
+              </div>
+            </div>
+            <span class="pan-grupo-mes">{{ m }}</span>
+          </div>
+        </div>
+      </div>
+      <p class="pan-nota">
+        % de cada mes = realizadas ÷ programadas del programa (100% / 50% / 0%). Total de la obra = promedio de sus meses;
+        total por mes = promedio de las obras.
+        <ng-container *ngIf="!editable"> Ves solo tu subproyecto.</ng-container>
+      </p>
+    </section>
+  </ng-container>
+
+  <div *ngIf="!cargando && !programa && !esConsolidado && !esAnual" class="psso-vacio">
+    <i class="fa fa-calendar-plus-o" aria-hidden="true"></i>
+    <strong>No hay programa {{ esMA ? 'MA' : 'SSO' }} para {{ meses[mesSel - 1] }} {{ anio }}</strong>
+    <p *ngIf="editable">Se copian las actividades del mes anterior (o la plantilla base) con la grilla en blanco para que marques los días.</p>
+    <button *ngIf="editable" type="button" class="psso-btn primario" (click)="crearPrograma()">
+      <i class="fa fa-plus"></i> Crear Programa {{ esMA ? 'MA' : 'SSO' }} {{ meses[mesSel - 1] }}
+    </button>
+  </div>
+
+  <!-- Programa -->
+  <ng-container *ngIf="!cargando && programa">
+
+    <!-- Estado / flujo -->
+    <div class="psso-estado-card" [ngClass]="'est-' + estado">
+      <div class="psso-estado-info">
+        <span class="psso-badge" [ngClass]="'badge-' + estado">
+          <i class="fa" [ngClass]="estado === 'validado' ? 'fa-check-circle' : (estado === 'pendiente' ? 'fa-clock-o' : 'fa-pencil')"></i>
+          {{ textoEstado }}
+        </span>
+
+        <span class="psso-meta" *ngIf="estado === 'borrador' && editable">
+          Haz clic en los días que corresponde cada actividad (o mantén apretado y arrastra para marcar varios) y luego presiona <b>Guardar programación</b>. Después no se podrá modificar.
+        </span>
+        <span class="psso-meta" *ngIf="estado === 'pendiente'">
+          Programado por <b>{{ programa.programadoPor || '—' }}</b>
+          <ng-container *ngIf="programa.fechaProgramado"> el {{ programa.fechaProgramado | date:'dd/MM/yyyy HH:mm' }}</ng-container>.
+          <ng-container *ngIf="!puedeValidar"> Debe validarlo el Director de Proyecto o el Sub-gerente.</ng-container>
+        </span>
+        <span class="psso-meta" *ngIf="estado === 'validado'">
+          Validado por <b>{{ programa.validadoPor || '—' }}</b>
+          <ng-container *ngIf="programa.fechaValidado"> el {{ programa.fechaValidado | date:'dd/MM/yyyy HH:mm' }}</ng-container>.
+          <ng-container *ngIf="editable"> Haz clic en un día programado para registrar el cumplimiento, las HH y adjuntar respaldos.</ng-container>
+        </span>
+      </div>
+
+      <div class="psso-estado-acciones">
+        <span class="psso-guardado" [class.error]="estadoGuardado === 'Error al guardar'">{{ estadoGuardado }}</span>
+
+        <button type="button" class="psso-btn excel" (click)="exportarExcel()" title="Descargar el programa del mes en Excel">
+          <i class="fa fa-file-excel-o"></i> Descargar Excel
+        </button>
+
+        <ng-container *ngIf="enEdicion">
+          <button type="button" class="psso-btn" (click)="limpiarProgramacion()" [disabled]="procesando">
+            <i class="fa fa-eraser"></i> Limpiar
+          </button>
+          <button type="button" class="psso-btn" (click)="regenerar()" [disabled]="procesando">
+            <i class="fa fa-refresh"></i> Reprogramar según frecuencia
+          </button>
+          <button type="button" class="psso-btn primario" (click)="guardarProgramacion()" [disabled]="procesando">
+            <i class="fa fa-floppy-o"></i> Guardar programación
+          </button>
+        </ng-container>
+
+        <ng-container *ngIf="estado === 'pendiente' && puedeValidar">
+          <button type="button" class="psso-btn peligro" (click)="rechazar()" [disabled]="procesando">
+            <i class="fa fa-times"></i> Rechazar
+          </button>
+          <button type="button" class="psso-btn exito" (click)="validar()" [disabled]="procesando">
+            <i class="fa fa-check"></i> Validar programa
+          </button>
+        </ng-container>
+
+        <button *ngIf="estado === 'validado' && puedeValidar" type="button" class="psso-btn" (click)="reabrir()" [disabled]="procesando">
+          <i class="fa fa-unlock"></i> Reabrir programación
+        </button>
+      </div>
+    </div>
+
+    <div class="psso-rechazo" *ngIf="estado === 'borrador' && programa.motivoRechazo">
+      <i class="fa fa-exclamation-triangle"></i>
+      Rechazado por <b>{{ programa.validadoPor || '—' }}</b>: {{ programa.motivoRechazo }}
+    </div>
+
+    <!-- Resumen del mes -->
+    <div class="psso-resumen">
+      <div class="psso-kpi">
+        <span>Programadas</span>
+        <strong>{{ totalProg }}</strong>
+      </div>
+      <div class="psso-kpi">
+        <span>Realizadas</span>
+        <strong>{{ totalCtrl | number:'1.0-2' }}</strong>
+      </div>
+      <div class="psso-kpi psso-kpi-avance psso-kpi-doble">
+        <div class="psso-av-fila">
+          <div class="psso-av-dato">
+            <span>Avance programado</span>
+            <strong class="txt-av-prog">{{ totalProg ? pctProgramado + '%' : '-' }}</strong>
+          </div>
+          <div class="psso-av-barra" [title]="progHastaHoy + ' de ' + totalProg + ' programadas a la fecha'">
+            <i class="av-prog" [style.width.%]="pctProgramado"></i>
+          </div>
+          <small>{{ progHastaHoy }} / {{ totalProg }}</small>
+        </div>
+        <div class="psso-av-fila">
+          <div class="psso-av-dato">
+            <span>Avance real</span>
+            <strong class="txt-av-real">{{ totalProg ? pctTotal + '%' : '-' }}</strong>
+          </div>
+          <div class="psso-av-barra" [title]="(totalCtrl | number:'1.0-2') + ' de ' + totalProg + ' realizadas'">
+            <i class="av-real" [style.width.%]="pctTotal"></i>
+          </div>
+          <small>{{ totalCtrl | number:'1.0-2' }} / {{ totalProg }}</small>
+        </div>
+      </div>
+      <div class="psso-kpi">
+        <span>Promedio por ítem</span>
+        <strong [ngClass]="'txt-' + claseSemaforo(totalProg ? pctGlobal : null)">{{ totalProg ? pctGlobal + '%' : '-' }}</strong>
+      </div>
+    </div>
+
+    <!-- Grilla -->
+    <div class="psso-marco">
+      <div class="psso-scroll" #scrollGrilla>
+        <table class="psso-tabla" [class.edicion]="enEdicion" [class.control]="enControl" [class.arrastrando]="arrastrando"
+               [style.min-width.px]="anchoMinimoTabla">
+          <colgroup>
+            <col class="c-actividad">
+            <col style="width: 150px">
+            <col *ngFor="let d of dias; trackBy: trackDia" style="width: 30px">
+            <col style="width: 150px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="col-act sticky-1">Actividad</th>
+              <th class="col-frec">Frecuencia</th>
+              <th *ngFor="let d of dias; trackBy: trackDia" class="col-dia dia-head"
+                  [class.dia-rojo]="d.rojo"
+                  [class.dia-hoy]="d.hoy"
+                  [class.clicable]="enEdicion && !d.finde"
+                  [title]="d.feriado ? 'Feriado' : (d.finde ? 'Fin de semana' : (enEdicion ? 'Clic para marcar feriado' : ''))"
+                  (click)="clickDia(d)">
+                <span class="dia-letra">{{ d.hoy ? 'Hoy' : d.letra }}</span>
+                <span class="dia-num">{{ d.dia }}</span>
+              </th>
+              <th class="col-avance">Avance</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <ng-container *ngFor="let g of grupos; trackBy: trackGrupo">
+
+              <!-- Ítem -->
+              <tr class="fila-grupo" *ngIf="!grupoConRelojes(g)">
+                <td [attr.colspan]="totalColumnas">
+                  <div class="grupo-cabecera">
+                    <span class="grupo-nombre">{{ g.nombre }}</span>
+                    <span class="grupo-cantidad">{{ g.filas.length }} {{ g.filas.length === 1 ? 'actividad' : 'actividades' }}</span>
+                    <span class="pct" [ngClass]="claseSemaforo(g.pct)">{{ g.pct === null ? 'Sin programar' : g.pct + '%' }}</span>
+                    <button *ngIf="enEdicion && g.filas.length === 0" type="button" class="btn-del" title="Eliminar ítem" (click)="eliminarGrupo(g.nombre)">
+                      <i class="fa fa-trash-o"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Ítem de capacitación: en la misma franja va un reloj por día con las HH del día
+                   (trabajadas + operacionales + específicas, todo en un solo popup) -->
+              <tr class="fila-grupo fila-seccion-hh fila-grupo-hh" *ngIf="grupoConRelojes(g)">
+                <td colspan="2">
+                  <div class="grupo-cabecera">
+                    <span class="grupo-nombre">{{ g.nombre }}</span>
+                    <span class="grupo-cantidad">{{ g.filas.length }} {{ g.filas.length === 1 ? 'actividad' : 'actividades' }}</span>
+                    <span class="pct" [ngClass]="claseSemaforo(g.pct)">{{ g.pct === null ? 'Sin programar' : g.pct + '%' }}</span>
+                  </div>
+                </td>
+                <td *ngFor="let d of dias; trackBy: trackDia" class="col-dia celda celda-hh"
+                    [class.dia-rojo]="d.rojo" [class.dia-hoy]="d.hoy">
+                  <button type="button" class="dia-hh"
+                          [class.con-hh]="tieneHHDiaGeneral(d.dia)"
+                          [title]="(tieneHHDiaGeneral(d.dia) ? 'Ver / editar' : 'Registrar') + ' HH del día ' + d.dia + ' (trabajadas, operacionales y específicas)'"
+                          (click)="abrirHHDia(d.dia, false, true)">
+                    <i class="fa fa-clock-o" aria-hidden="true"></i>
+                  </button>
+                </td>
+                <td class="col-avance celda-hh-pie">
+                  <span class="hh-seccion-total" *ngIf="totalHHGeneral()" title="HH de capacitación del mes (operacionales + específicas)">
+                    <i class="fa fa-clock-o" aria-hidden="true"></i> {{ totalHHGeneral() }}
+                  </span>
+                </td>
+              </tr>
+
+              <!-- Secciones del ítem (subtítulos) y sus actividades -->
+              <ng-container *ngFor="let s of g.secciones; trackBy: trackSeccion">
+                <!-- Sección (subtítulo) -->
+                <tr *ngIf="s.nombre" class="fila-seccion">
+                  <td [attr.colspan]="totalColumnas">
+                    <div class="seccion-cabecera">
+                      <span class="seccion-nombre">{{ s.nombre }}</span>
+                      <span class="grupo-cantidad">{{ s.filas.length }} {{ s.filas.length === 1 ? 'actividad' : 'actividades' }}</span>
+                      <span class="pct" [ngClass]="claseSemaforo(s.pct)">{{ s.pct === null ? 'Sin programar' : s.pct + '%' }}</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr *ngFor="let f of s.filas; trackBy: trackFila" class="fila-act">
+                  <td class="col-act sticky-1">
+                    <span *ngIf="!enEdicion" class="act-nombre" [title]="f.act.nombre">{{ f.act.nombre }}</span>
+                    <div *ngIf="enEdicion" class="edit-act">
+                      <input type="text" [(ngModel)]="f.act.nombre" (ngModelChange)="programarGuardado()">
+                      <button type="button" class="btn-del" title="Eliminar actividad" (click)="eliminarActividad(f.act)">
+                        <i class="fa fa-trash-o"></i>
+                      </button>
+                    </div>
+                  </td>
+
+                  <td class="col-frec">
+                    <span *ngIf="!enEdicion" class="frec-chip" [ngClass]="'frec-' + f.act.frecuencia">{{ etiquetaFrecuencia(f.act) }}</span>
+                    <select *ngIf="enEdicion" class="sel-frec" [ngClass]="'frec-' + f.act.frecuencia"
+                            [ngModel]="valorFrecuencia(f.act)" (ngModelChange)="cambiarFrecuenciaCompuesta(f.act, $event)"
+                            [attr.aria-label]="'Frecuencia de ' + f.act.nombre">
+                      <option *ngFor="let fr of opcionesFrecuencia" [value]="fr.v">{{ fr.t }}</option>
+                    </select>
+                  </td>
+
+                  <td *ngFor="let c of f.celdas; let di = index; trackBy: trackDia"
+                      class="col-dia celda"
+                      [class.dia-rojo]="c.clase === 'c-rojo'"
+                      [class.dia-hoy]="dias[di]?.hoy"
+                      [class.clicable]="celdaClicable(c, f)"
+                      [class.vacia]="!esMarcada(c)"
+                      [title]="tituloCelda(c)"
+                      (mousedown)="inicioArrastre(f, c, $event)"
+                      (mouseenter)="entrarCelda(f, c)">
+                    <span *ngIf="esMarcada(c)" class="marca"
+                          [class.m-azul]="c.clase === 'c-azul'" [class.m-verde]="c.clase === 'c-verde'"
+                          [class.hecho]="c.cump === 100" [class.parcial]="c.cump === 75" [class.medio]="c.cump === 50" [class.nohecho]="c.cump === 0">
+                      <i *ngIf="c.cump === 100" class="fa fa-check" aria-hidden="true"></i>
+                      <b *ngIf="c.cump === 75" class="marca-txt">¾</b>
+                      <b *ngIf="c.cump === 50" class="marca-txt">½</b>
+                      <i *ngIf="c.cump === 0" class="fa fa-times" aria-hidden="true"></i>
+                      <em *ngIf="c.adj" class="marca-clip" aria-hidden="true"></em>
+                    </span>
+                  </td>
+
+                  <td class="col-avance">
+                    <div class="avance" *ngIf="f.pct !== null">
+                      <div class="psso-barra"><i [ngClass]="claseSemaforo(f.pct)" [style.width.%]="f.pct"></i></div>
+                      <span class="avance-texto">{{ f.ctrl | number:'1.0-2' }}/{{ f.total }}</span>
+                      <span class="avance-pct" [ngClass]="'txt-' + claseSemaforo(f.pct)">{{ f.pct }}%</span>
+                    </div>
+                    <span class="avance-vacio" *ngIf="f.pct === null">Sin programar</span>
+                  </td>
+                </tr>
+
+                <!-- agregar actividad en la sección (solo en borrador) -->
+                <tr *ngIf="enEdicion" class="fila-agregar">
+                  <td class="col-act sticky-1">
+                    <button type="button" class="psso-link" (click)="agregarActividad(g.nombre, s.nombre)">
+                      <i class="fa fa-plus"></i> Agregar actividad<ng-container *ngIf="s.nombre"> en {{ s.nombre }}</ng-container>
+                    </button>
+                  </td>
+                  <td [attr.colspan]="dias.length + 2"></td>
+                </tr>
+              </ng-container>
+
+              <!-- ítem sin actividades -->
+              <tr *ngIf="enEdicion && !g.secciones.length" class="fila-agregar">
+                <td class="col-act sticky-1">
+                  <button type="button" class="psso-link" (click)="agregarActividad(g.nombre)"><i class="fa fa-plus"></i> Agregar actividad</button>
+                </td>
+                <td [attr.colspan]="dias.length + 2"></td>
+              </tr>
+
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="psso-pie">
+      <button *ngIf="enEdicion" type="button" class="psso-link" (click)="agregarGrupo()"><i class="fa fa-plus"></i> Agregar ítem</button>
+      <div class="psso-doc">Código: {{ programa.codigo }} · Versión: {{ programa.version }}</div>
+      <div class="psso-leyenda">
+        <span><i class="marca m-azul"></i> Programado</span>
+        <span><i class="marca m-verde"></i> Según necesidad</span>
+        <span><i class="marca m-azul hecho"><b class="fa fa-check"></b></i> Realizado 100%</span>
+        <span><i class="marca m-azul parcial"><b class="marca-txt">¾</b></i> Parcial 75% (registros antiguos)</span>
+        <span><i class="marca m-azul medio"><b class="marca-txt">½</b></i> Parcial 50%</span>
+        <span><i class="marca m-azul nohecho"><b class="fa fa-times"></b></i> No hecho 0%</span>
+        <span><i class="marca m-azul"><em class="marca-clip"></em></i> Con adjuntos</span>
+        <span><i class="ley-rojo"></i> Fin de semana o feriado</span>
+        <span><i class="ley-hoy"></i> Hoy</span>
+        <span *ngIf="mostrarHHDia"><i class="dia-hh dia-hh-ley con-hh"><b class="fa fa-clock-o"></b></i> HH del día registradas (franja del ítem de capacitación)</span>
+      </div>
+    </div>
+
+  </ng-container>
+
+  <!-- ===================== Popup HH del día ===================== -->
+  <div class="psso-modal-fondo" *ngIf="hhDia" (mousedown)="clickFondoHHDia($event)">
+    <div class="psso-modal phd-modal" role="dialog" aria-modal="true" aria-labelledby="phd-titulo">
+      <header class="psso-modal-cab">
+        <div class="psso-modal-cab-texto">
+          <span class="psso-modal-kicker">{{ hhDia.soloLectura ? 'Detalle' : 'Registrar' }} · HH del día</span>
+          <h6 id="phd-titulo">{{ hhDia.ambas ? (esMA ? 'HH del día · Programa MA' : 'HH del día · Capacitación y charlas') : (hhDia.especifica ? 'Capacitaciones Específicas' : 'Capacitación Operacional') }}</h6>
+          <p><i class="fa fa-calendar" aria-hidden="true"></i> {{ hhDia.fechaTexto }}</p>
+        </div>
+        <button type="button" class="psso-modal-cerrar" (click)="cerrarHHDia()" title="Cerrar" aria-label="Cerrar">
+          <i class="fa fa-times"></i>
+        </button>
+      </header>
+
+      <div class="psso-modal-cuerpo">
+        <p class="preg-ayuda">
+          <i class="fa fa-info-circle" aria-hidden="true"></i>
+          <span *ngIf="!hhDia.ambas || !esMA">Se anota <b>una sola vez por día</b>, no en cada actividad. El N° de trabajadores y las HH trabajadas son las mismas para operacionales y específicas.</span>
+          <span *ngIf="hhDia.ambas && esMA">Anota aquí las <b>HH de capacitación</b> de Medio Ambiente de este día (se suman a las del SSO). Las HH trabajadas van abajo y solo cuentan si el Programa SSO no las tiene ese día.</span>
+        </p>
+        <p class="preg-ayuda phd-aviso-ma" *ngIf="esMA && !hhDia.ambas">
+          <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
+          <span>Si ese día el <b>Programa SSO</b> ya tiene HH trabajadas, en los consolidados <b>mandan las del SSO</b> (las de MA no se suman dos veces). La capacitación de MA sí se suma.</span>
+        </p>
+
+        <div class="phd-bloque" *ngIf="!hhDia.ambas || !esMA">
+          <span class="phd-bloque-titulo"><i class="fa fa-users" aria-hidden="true"></i> Trabajo del día</span>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-ntrab">N° de trabajadores</label>
+            <div class="phh-campos">
+              <input id="phd-ntrab" type="number" min="0" step="1" placeholder="0" name="phdTrab"
+                     [(ngModel)]="hhDia.nTrabajadores" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">trab.</span>
+            </div>
+          </div>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-hhtrab">HH totales día</label>
+            <div class="phh-campos">
+              <input id="phd-hhtrab" type="text" inputmode="decimal" placeholder="0" name="phdHHTrab" autocomplete="off"
+                     [(ngModel)]="hhDia.hhTrabajadas" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">h</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="phd-bloque" *ngIf="hhDia.ambas ? hhDia.hayOperacional : !hhDia.especifica">
+          <span class="phd-bloque-titulo"><i class="fa fa-cogs" aria-hidden="true"></i> HH operacionales <small>(capacitación operacional)</small></span>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-op">Tiempo de capacitación</label>
+            <div class="phh-campos">
+              <input id="phd-op" type="number" min="0" max="24" step="1" placeholder="0" name="phdOpH"
+                     [(ngModel)]="hhDia.opHoras" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">h</span>
+              <input type="number" min="0" max="59" step="1" placeholder="0" name="phdOpM" aria-label="Minutos operacionales"
+                     [(ngModel)]="hhDia.opMinutos" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">min</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="phd-bloque" *ngIf="hhDia.ambas ? hhDia.hayEspecifica : hhDia.especifica">
+          <span class="phd-bloque-titulo"><i class="fa fa-graduation-cap" aria-hidden="true"></i> HH específicas <small>(capacitaciones específicas)</small></span>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-esp">Tiempo de capacitación</label>
+            <div class="phh-campos">
+              <input id="phd-esp" type="number" min="0" max="24" step="1" placeholder="0" name="phdEspH"
+                     [(ngModel)]="hhDia.espHoras" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">h</span>
+              <input type="number" min="0" max="59" step="1" placeholder="0" name="phdEspM" aria-label="Minutos específicos"
+                     [(ngModel)]="hhDia.espMinutos" [disabled]="hhDia.soloLectura" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">min</span>
+            </div>
+          </div>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-ent">Entidad</label>
+            <div class="phh-campos">
+              <select id="phd-ent" name="phdEntidad" class="psso-hh-select" [(ngModel)]="hhDia.entidad" [disabled]="hhDia.soloLectura">
+                <option *ngFor="let e of entidadesEspecificas" [value]="e.v">{{ e.t }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="phd-bloque phd-bloque-ma" *ngIf="hhDia.ambas && esMA" [class.phd-bloque-off]="ssoMandaHHDia">
+          <span class="phd-bloque-titulo"><i class="fa fa-users" aria-hidden="true"></i> Trabajo del día <small>(solo si el Programa SSO no lo tiene)</small></span>
+          <p class="phd-sso-estado" *ngIf="hhDia.cargandoSSO"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Revisando el Programa SSO de este día...</p>
+          <p class="phd-sso-estado phd-sso-manda" *ngIf="!hhDia.cargandoSSO && ssoMandaHHDia">
+            <i class="fa fa-shield" aria-hidden="true"></i>
+            El <b>Programa SSO</b> ya tiene este día
+            <ng-container *ngIf="hhDia.ssoHHTrabajadas"> <b>{{ hhDia.ssoHHTrabajadas }} h trabajadas</b></ng-container>
+            <ng-container *ngIf="hhDia.ssoTrabajadores"> · <b>{{ hhDia.ssoTrabajadores }} trab.</b></ng-container>.
+            Mandan esas: lo que pongas aquí no se suma.
+          </p>
+          <p class="phd-sso-estado" *ngIf="!hhDia.cargandoSSO && !ssoMandaHHDia">
+            <i class="fa fa-info-circle" aria-hidden="true"></i> El Programa SSO no tiene HH trabajadas este día: si las anotas aquí, se suman.
+          </p>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-ntrab-ma">N° de trabajadores</label>
+            <div class="phh-campos">
+              <input id="phd-ntrab-ma" type="number" min="0" step="1" placeholder="0" name="phdTrabMA"
+                     [(ngModel)]="hhDia.nTrabajadores" [disabled]="hhDia.soloLectura || ssoMandaHHDia" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">trab.</span>
+            </div>
+          </div>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="phd-hhtrab-ma">HH trabajadas</label>
+            <div class="phh-campos">
+              <input id="phd-hhtrab-ma" type="text" inputmode="decimal" placeholder="0" name="phdHHTrabMA" autocomplete="off"
+                     [(ngModel)]="hhDia.hhTrabajadas" [disabled]="hhDia.soloLectura || ssoMandaHHDia" (keydown.enter)="guardarHHDia()">
+              <span class="phh-unidad">h</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="phd-total">
+          <span>{{ hhDia.ambas ? 'Capacitación' : (hhDia.especifica ? 'HH específicas' : 'HH operacionales') }} del día</span>
+          <strong>{{ resumenHHDia }}</strong>
+        </div>
+
+        <div class="psso-modal-error" *ngIf="errorHHDia" role="alert">
+          <i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ errorHHDia }}
+        </div>
+      </div>
+
+      <footer class="psso-modal-pie">
+        <span class="psso-modal-espacio"></span>
+        <button type="button" class="psso-btn" (click)="cerrarHHDia()">{{ hhDia.soloLectura ? 'Cerrar' : 'Cancelar' }}</button>
+        <button *ngIf="!hhDia.soloLectura" type="button" class="psso-btn primario" (click)="guardarHHDia()">
+          <i class="fa fa-check"></i> Guardar HH del día
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== Popup de registro ===================== -->
+  <div class="psso-modal-fondo" *ngIf="modal" (mousedown)="clickFondoModal($event)">
+    <div class="psso-modal" role="dialog" aria-modal="true" aria-labelledby="psso-modal-titulo"
+         [ngClass]="modal.conPestanas ? 'hh-' + modal.categoriaPestanas : ''">
+
+      <header class="psso-modal-cab">
+        <div class="psso-modal-cab-texto">
+          <span class="psso-modal-kicker">{{ modal.soloLectura ? 'Detalle del registro' : 'Registrar actividad' }} · {{ esMA ? 'MA' : 'SSO' }}<ng-container *ngIf="modal.conPestanas"> · {{ etiquetaHHPestana }}</ng-container></span>
+          <h6 id="psso-modal-titulo">{{ modal.act.nombre }}</h6>
+          <p><i class="fa fa-calendar" aria-hidden="true"></i> {{ modal.fechaTexto }}</p>
+        </div>
+        <button type="button" class="psso-modal-cerrar" (click)="cancelarRegistro()" [disabled]="subiendo" title="Cerrar" aria-label="Cerrar">
+          <i class="fa fa-times"></i>
+        </button>
+      </header>
+
+      <!-- Pestañas (solo Capacitación Operacional / Capacitaciones Específicas) -->
+      <nav class="preg-pestanas" *ngIf="modal.conPestanas" role="tablist" aria-label="Registro del día">
+        <button type="button" role="tab" class="preg-pestana" [class.activa]="modal.pestana === 'hh'"
+                [attr.aria-selected]="modal.pestana === 'hh'" (click)="cambiarPestana('hh')">
+          <span class="preg-pestana-num">1</span>
+          <span class="preg-pestana-texto">
+            <b><i class="fa fa-clock-o" aria-hidden="true"></i> HH del día</b>
+            <small [class.vacio]="resumenPestanaHH === 'Sin HH'">{{ resumenPestanaHH }}</small>
+          </span>
+        </button>
+        <button type="button" role="tab" class="preg-pestana" [class.activa]="modal.pestana === 'cumplimiento'"
+                [attr.aria-selected]="modal.pestana === 'cumplimiento'" (click)="cambiarPestana('cumplimiento')">
+          <span class="preg-pestana-num">2</span>
+          <span class="preg-pestana-texto">
+            <b><i class="fa fa-check-square-o" aria-hidden="true"></i> Cumplimiento</b>
+            <small [class.vacio]="modal.cumplimiento === null || modal.cumplimiento === undefined">{{ resumenPestanaCumplimiento }}</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="psso-modal-cuerpo">
+
+        <!-- Pestaña 1: HH del día -->
+        <div class="preg-panel-hh" *ngIf="modal.conPestanas && modal.pestana === 'hh'" role="tabpanel">
+          <p class="preg-ayuda">
+            <i class="fa fa-info-circle" aria-hidden="true"></i>
+            <span><b>N° de trabajadores</b> y <b>HH trabajadas</b> son del día completo: se anotan una vez y se ven igual en todas las actividades de este día (no se suman por actividad). Las <b>{{ etiquetaHHPestana }}</b> son solo de esta actividad. El cumplimiento va en la pestaña <b>2 · Cumplimiento</b>.</span>
+          </p>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="preg-ntrab"><i class="fa fa-user" aria-hidden="true"></i> N° de trabajadores</label>
+            <div class="phh-campos">
+              <input id="preg-ntrab" type="number" min="0" step="1" name="nTrabajadores" placeholder="0"
+                     [(ngModel)]="modal.nTrabajadores" [disabled]="modal.soloLectura" (keydown.enter)="guardarRegistro()">
+              <span class="phh-unidad">trab.</span>
+            </div>
+          </div>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="preg-trab"><i class="fa fa-users" aria-hidden="true"></i> HH trabajadas</label>
+            <div class="phh-campos">
+              <input id="preg-trab" type="text" inputmode="decimal" name="hhTrabajadas" placeholder="0"
+                     [(ngModel)]="modal.hhTrabajadas" [disabled]="modal.soloLectura" autocomplete="off"
+                     (keydown.enter)="guardarRegistro()">
+              <span class="phh-unidad">h</span>
+            </div>
+          </div>
+          <div class="phh-fila">
+            <label class="phh-etiqueta" for="preg-horas"><i class="fa fa-graduation-cap" aria-hidden="true"></i> {{ etiquetaHHPestana }}</label>
+            <div class="phh-campos">
+              <input id="preg-horas" type="number" min="0" max="24" step="1" name="hhHoras" placeholder="0"
+                     [(ngModel)]="modal.hhHoras" [disabled]="modal.soloLectura" (keydown.enter)="guardarRegistro()">
+              <span class="phh-unidad">h</span>
+              <input type="number" min="0" max="59" step="1" name="hhMinutos" placeholder="0" aria-label="Minutos"
+                     [(ngModel)]="modal.hhMinutos" [disabled]="modal.soloLectura" (keydown.enter)="guardarRegistro()">
+              <span class="phh-unidad">min</span>
+            </div>
+          </div>
+          <button type="button" class="preg-siguiente" (click)="cambiarPestana('cumplimiento')">
+            Ir a <b>2 · Cumplimiento</b> <i class="fa fa-arrow-right" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <!-- Pestaña 2 (o popup normal): cumplimiento, consumo, observación y adjuntos -->
+        <ng-container *ngIf="!modal.conPestanas || modal.pestana === 'cumplimiento'">
+
+        <!-- Cumplimiento -->
+        <div class="psso-campo">
+          <span class="psso-campo-titulo">
+            Cumplimiento
+            <button *ngIf="!modal.soloLectura && modal.cumplimiento !== null" type="button" class="psso-link psso-quitar-cump"
+                    (click)="quitarCumplimiento(); $event.stopPropagation()" title="Quitar el cumplimiento marcado">
+              <i class="fa fa-eraser" aria-hidden="true"></i> Quitar cumplimiento
+            </button>
+          </span>
+          <div class="psso-niveles" role="radiogroup" aria-label="Cumplimiento">
+            <button *ngFor="let n of nivelesCumplimiento" type="button" role="radio"
+                    class="psso-nivel" [ngClass]="'nivel-' + n.v"
+                    [class.activo]="modal.cumplimiento === n.v"
+                    [attr.aria-checked]="modal.cumplimiento === n.v"
+                    [disabled]="modal.soloLectura && modal.cumplimiento !== n.v"
+                    (click)="elegirCumplimiento(n.v)">
+              <strong>{{ n.d }}</strong>
+              <span>{{ n.t }}</span>
+            </button>
+          </div>
+          <p class="psso-sin-cump" *ngIf="modal.cumplimiento === null">
+            <i class="fa fa-info-circle" aria-hidden="true"></i>
+            Sin cumplimiento marcado.<ng-container *ngIf="!modal.soloLectura"> Al guardar, el día queda como programado (no cuenta como realizado).</ng-container>
+          </p>
+        </div>
+
+        <!-- HH Trabajadores: ya no se piden aquí (van en el popup chico de Capacitación Operacional / Específicas) -->
+        <div class="psso-campo" *ngIf="modal.conHH">
+          <span class="psso-campo-titulo">
+            HH Trabajadores del proyecto
+            <small class="hht-nota"><i class="fa fa-floppy-o" aria-hidden="true"></i> solo se guarda, para comparar con la asistencia</small>
+          </span>
+          <p class="hht-ayuda"><i class="fa fa-building-o" aria-hidden="true"></i> Es del proyecto completo ese día: vale para todas las actividades del {{ modal.fechaTexto }}.</p>
+          <div class="hhc-campos hht-campos">
+            <label class="psso-hh-campo">
+              <span>N° de trabajadores</span>
+              <input type="number" min="0" step="1" placeholder="0" name="hhTrabajadoresDia"
+                     [(ngModel)]="modal.trabajadoresDia" [disabled]="modal.soloLectura">
+            </label>
+            <label class="psso-hh-campo">
+              <span>Horas promedio del día <em>(8, 9, 10...)</em></span>
+              <input type="number" min="0" max="24" step="0.5" placeholder="0" name="hhHorasDia"
+                     [(ngModel)]="modal.horasDia" [disabled]="modal.soloLectura">
+            </label>
+          </div>
+        </div>
+
+        <!-- HH Capacitación: ya no se piden aquí (van en el popup chico de Capacitación Operacional / Específicas) -->
+        <div class="psso-campo" *ngIf="modal.conHH">
+          <span class="psso-campo-titulo">
+            HH Capacitación
+            <small><i class="fa fa-bar-chart" aria-hidden="true"></i> se suman a Estadísticas HH</small>
+          </span>
+
+          <!-- Categoría padre -->
+          <div class="hhc-categoria" *ngIf="modal.categoriaFija">
+            <span class="hhc-chip" [ngClass]="'hhc-' + modal.categoria">
+              <i class="fa" [ngClass]="modal.categoria === 'ESPECIFICA' ? 'fa-graduation-cap' : 'fa-cogs'" aria-hidden="true"></i>
+              {{ textoCategoriaHH(modal.categoria) }}
+            </span>
+            <small>Según la sección de la actividad</small>
+          </div>
+          <div class="hhc-opciones" role="radiogroup" aria-label="Categoría de HH" *ngIf="!modal.categoriaFija">
+            <button *ngFor="let c of categoriasHH" type="button" role="radio"
+                    class="hhc-opcion" [ngClass]="'hhc-' + c.v" [class.activo]="modal.categoria === c.v"
+                    [attr.aria-checked]="modal.categoria === c.v" [title]="c.d"
+                    [disabled]="modal.soloLectura && modal.categoria !== c.v"
+                    (click)="elegirCategoria(c.v)">
+              <i class="fa" [ngClass]="c.v === 'ESPECIFICA' ? 'fa-graduation-cap' : 'fa-cogs'" aria-hidden="true"></i> {{ c.t }}
+            </button>
+            <button type="button" role="radio" class="hhc-opcion hhc-ninguna" [class.activo]="!modal.categoria"
+                    [attr.aria-checked]="!modal.categoria" [disabled]="modal.soloLectura && !!modal.categoria"
+                    (click)="elegirCategoria('')">
+              No aplica
+            </button>
+          </div>
+
+          <!-- Registro antiguo (en horas decimales, sin trabajadores ni duración) -->
+          <div class="hhc-antiguo" *ngIf="modal.antiguo" [class.descartado]="modal.descartarAntiguo">
+            <i class="fa fa-history" aria-hidden="true"></i>
+            <div>
+              <b>Registro anterior: {{ formatoHM(modal.antiguo.minTotal) }}</b>
+              <small *ngIf="modal.antiguo.minOperacional && modal.antiguo.minEspecificas">
+                (Operacionales {{ formatoHM(modal.antiguo.minOperacional) }} · Específicas {{ formatoHM(modal.antiguo.minEspecificas) }})
+              </small>
+              <small *ngIf="!modal.descartarAntiguo && !modal.soloLectura">Se guardó en horas. Ingresa los minutos para reemplazarlo, o bórralo.</small>
+              <small *ngIf="modal.descartarAntiguo">Estas HH se borran al guardar.</small>
+            </div>
+            <ng-container *ngIf="!modal.soloLectura">
+              <button *ngIf="!modal.descartarAntiguo" type="button" class="psso-link hhc-antiguo-btn" (click)="descartarHHAntiguas(true)">Borrar HH</button>
+              <button *ngIf="modal.descartarAntiguo" type="button" class="psso-link hhc-antiguo-btn" (click)="descartarHHAntiguas(false)">Deshacer</button>
+            </ng-container>
+          </div>
+
+          <ng-container *ngIf="modal.categoria">
+            <div class="hhc-campos hht-campos">
+              <label class="psso-hh-campo">
+                <span>Minutos de la capacitación</span>
+                <input type="number" min="0" max="1440" step="1" placeholder="0" name="hhMinutosCap"
+                       [(ngModel)]="modal.minutosCap" [disabled]="modal.soloLectura">
+              </label>
+              <label class="psso-hh-campo" *ngIf="modal.categoria === 'ESPECIFICA'">
+                <span>Entidad</span>
+                <select name="entidadEspecifica" class="psso-hh-select"
+                        [(ngModel)]="modal.entidad" [disabled]="modal.soloLectura">
+                  <option *ngFor="let e of entidadesEspecificas" [value]="e.v">{{ e.t }}</option>
+                </select>
+              </label>
+            </div>
+          </ng-container>
+        </div>
+        <!-- Consumo de Medio Ambiente (solo Programa MA: agua, combustible, residuos) -->
+        <div class="psso-campo psso-consumo" *ngIf="modal.consumoDef">
+          <span class="psso-campo-titulo">
+            {{ modal.consumoDef.etiqueta }}
+            <small><i class="fa fa-leaf" aria-hidden="true"></i> se suma a Medio Ambiente (MA)</small>
+          </span>
+          <label class="psso-consumo-campo">
+            <input type="number" min="0" step="0.01" placeholder="0" name="consumo"
+                   [(ngModel)]="modal.consumo" [disabled]="modal.soloLectura">
+            <span class="psso-consumo-unidad">{{ modal.consumoDef.unidad }}</span>
+          </label>
+        </div>
+
+        <!-- Observación -->
+        <label class="psso-campo">
+          <span class="psso-campo-titulo">Observación</span>
+          <textarea rows="2" name="observacion" placeholder="Opcional"
+                    [(ngModel)]="modal.observacion" [disabled]="modal.soloLectura"></textarea>
+        </label>
+
+        <!-- Adjuntos -->
+        <div class="psso-campo">
+          <span class="psso-campo-titulo">Respaldos adjuntos</span>
+
+          <ul class="psso-adjuntos" *ngIf="modal.adjuntos.length">
+            <li *ngFor="let ad of modal.adjuntos">
+              <i class="fa" [ngClass]="iconoArchivo(ad)" aria-hidden="true"></i>
+              <a [href]="ad.url" target="_blank" rel="noopener" [title]="ad.nombre">{{ ad.nombre }}</a>
+              <span class="psso-adj-tam">{{ tamanoTexto(ad.tamano) }}</span>
+              <button *ngIf="!modal.soloLectura" type="button" class="btn-del" title="Quitar archivo" (click)="quitarAdjunto(ad)">
+                <i class="fa fa-trash-o"></i>
+              </button>
+            </li>
+          </ul>
+          <p class="psso-sin-adj" *ngIf="!modal.adjuntos.length && modal.soloLectura">Sin archivos adjuntos.</p>
+
+          <label *ngIf="!modal.soloLectura" class="psso-subir" [class.ocupado]="subiendo">
+            <input type="file" multiple (change)="seleccionarArchivos($event)">
+            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+            <span>
+              <b>Adjuntar archivos</b>
+              <small>Excel, PDF, Word, imágenes o lo que necesites · máx. 20 MB c/u</small>
+            </span>
+          </label>
+
+          <div class="psso-subiendo" *ngIf="subiendo">
+            <div class="psso-spinner"></div>
+            Subiendo {{ subiendo }} {{ subiendo === 1 ? 'archivo' : 'archivos' }}... {{ progresoSubida }}%
+          </div>
+        </div>
+
+        </ng-container>
+
+        <div class="psso-modal-error" *ngIf="errorModal" role="alert">
+          <i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ errorModal }}
+        </div>
+
+        <p class="psso-modal-autor" *ngIf="modal.registradoPor || modal.fechaRegistro">
+          Registrado por <b>{{ modal.registradoPor || '—' }}</b>
+          <ng-container *ngIf="modal.fechaRegistro"> el {{ modal.fechaRegistro | date:'dd/MM/yyyy HH:mm' }}</ng-container>
+        </p>
+      </div>
+
+      <footer class="psso-modal-pie">
+        <button *ngIf="!modal.soloLectura && modal.existente" type="button" class="psso-btn peligro"
+                (click)="quitarRegistro()" [disabled]="subiendo || procesando">
+          <i class="fa fa-eraser"></i> Quitar registro
+        </button>
+        <span class="psso-modal-espacio"></span>
+        <button type="button" class="psso-btn" (click)="cancelarRegistro()" [disabled]="subiendo">
+          {{ modal.soloLectura ? 'Cerrar' : 'Cancelar' }}
+        </button>
+        <button *ngIf="!modal.soloLectura" type="button" class="psso-btn primario"
+                (click)="guardarRegistro()" [disabled]="subiendo || procesando">
+          <i class="fa fa-check"></i> Guardar registro
+        </button>
+      </footer>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,106 @@
+<section class="widget">
+  <header class="seguimiento-header">
+    <span class="seguimiento-icono"><i class="fa fa-flag-checkered" aria-hidden="true"></i></span>
+    <div class="seguimiento-titulo"
+      [title]="'Sub-Proyecto ' + SubProyecto.nombreSubProyecto + ' en Etapa de ' + nombreEtapaDisplay">
+      <h5 class="seguimiento-heading">Etapa de {{nombreEtapaDisplay}}</h5>
+      <p class="seguimiento-subproyecto">{{SubProyecto.nombreSubProyecto}}</p>
+    </div>
+  </header>
+  <div class="widget-body">
+    <form #CForm="ngForm">
+      <fieldset>
+        <legend></legend>
+        <div class="form-group row">
+          <label class="col-md-offset-2 col-md-5 form-control-label">
+            <i class="fa fa-calendar-check-o" aria-hidden="true"></i><b>Situación programada</b>
+          </label>
+          <label class="col-md-5 form-control-label">
+            <i class="fa fa-pencil-square-o" aria-hidden="true"></i><b>Situación real</b>
+          </label>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Coordinador:</label>
+          <span class="col-md-5 form-control-label">{{Coordinador.nombre + " " + Coordinador.paterno}}</span>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Fecha inicio Etapa:</label>
+          <span class="col-md-5 form-control-label">{{fechaInicio | date:'dd/MM/yyyy'}}</span>
+          <div class="col-md-5">
+            <div id="datetimepicker1" class="input-group date">
+              <input id="txtInicioReal" name="txtInicioReal" type="text" class="form-control" (focusout)="asignaFechaInicio()" [disabled]="soloLectura"/>
+              <span class="input-group-addon">
+                <span class="fa fa-calendar"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Fecha termino Etapa:</label>
+          <span class="col-md-5 form-control-label">{{fechaTermino | date:'dd/MM/yyyy'}}</span>
+          <div class="col-md-5">
+            <div id="datetimepicker2" class="input-group date">
+              <input id="txtTerminoReal" name="txtTerminoReal" type="text" class="form-control" (focusout)="asignaFechaTermino()" [disabled]="soloLectura"/>
+              <span class="input-group-addon">
+                <span class="fa fa-calendar"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Ritmo Etapa:</label>
+          <span class="col-md-5 form-control-label">{{EtapaActual.duracion}}</span>
+          <span class="form-control-label col-md-5">{{DiasDiferenciaReal}}</span>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Costo Etapa</label>
+          <span id="lblCostoEtapa" class="col-md-5 form-control-label">{{EtapaActual.presupuesto}}</span>
+          <div class="col-md-5">
+            <input name="tbxCostoEtapa" type="text" [(ngModel)]="EtapaActual.costoReal" class="form-control" style="z-index: 0;" [disabled]="soloLectura">
+          </div>
+        </div>
+        <div class="form-group row">
+          <label class="col-md-2 form-control-label">Porcentaje de avance:</label>
+          <span class="col-md-5 form-control-label">{{AvanceProgramado}}%</span>
+          <div class="col-md-5">
+            <div class="input-porcentaje" style="position: relative; display: block; flex: 1 1 auto; width: 100%; min-width: 0;">
+              <input name="tbxPorcenAct" type="text" [(ngModel)]="EtapaActual.avanceReal" class="form-control" style="z-index: 0; width: 100%; padding-right: 28px;" [disabled]="soloLectura">
+              <span class="input-porcentaje-simbolo" aria-hidden="true" style="position: absolute; top: 50%; right: 10px; z-index: 3; transform: translateY(-50%); color: #6e9dbf; font-size: 13px; font-weight: 600; pointer-events: none;">%</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group row fila-vobo">
+          <label for="chkVBetapa" class="col-md-2 form-control-label">VºBº Etapa:</label>
+          <div class="col-md-offset-5 col-md-5 vobo-celda">
+            <label class="vobo-check" [class.activo]="EtapaActual.vistoBuenoEtapa" [class.deshabilitado]="soloLectura" title="Visto bueno de la etapa">
+              <input id="chkVBetapa" type="checkbox" name="chkVBetapa" [(ngModel)]="EtapaActual.vistoBuenoEtapa" (click)="AvanceReal()" [disabled]="soloLectura">
+              <span class="vobo-circulo"><i class="fa fa-check"></i></span>
+              <span class="vobo-texto">Etapa</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group row fila-vobo">
+          <label for="chkVBnbi" class="col-md-2 form-control-label">VºBº NBI:</label>
+          <div class="col-md-offset-5 col-md-5 vobo-celda">
+            <label class="vobo-check" [class.activo]="EtapaActual.vistoBuenoRitmo" [class.deshabilitado]="soloLectura" (click)="!soloLectura && setDate()" title="Visto bueno NBI">
+              <input id="chkVBnbi" type="checkbox" name="chkVBnbi" [(ngModel)]="EtapaActual.vistoBuenoRitmo" [disabled]="soloLectura">
+              <span class="vobo-circulo"><i class="fa fa-check"></i></span>
+              <span class="vobo-texto">NBI</span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+      <div class="form-actions">
+        <div class="row">
+          <div class="col-md-offset-4 col-md-8">
+            <button class="btn btn-primary" name="btnGuardarSituacion" id="btnGuardarSituacion" [disabled]="soloLectura" (click)="Agregar(CForm)">Guardar</button>
+            <button class="btn btn-inverse" name="btnFinalizar" [disabled]="soloLectura" (click)="finalizarProyecto()">Finalizar</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+
+<app-mensaje [mensaje]="texto" [visible]="msg"></app-mensaje>

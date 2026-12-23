@@ -1,0 +1,1070 @@
+<app-main></app-main>
+
+<div class="content-wrap">
+  <main id="content" role="main" class="content">
+    <div class="row">
+      <div class="col-lg-12">
+        <section class="widget ehh-pagina">
+          <header class="ehh-cabecera">
+            <div class="ehh-titulo">
+              <span class="ehh-icono"><i class="fa fa-calendar-check-o" aria-hidden="true"></i></span>
+              <div>
+                <span class="ehh-kicker">CORE</span>
+                <h2>Control Asistencia</h2>
+                <p>Asistencia diaria de todos los subproyectos y agenda de trabajadores</p>
+              </div>
+            </div>
+          </header>
+
+          <div class="widget-body ehh-cuerpo">
+            <div class="ehh-mensaje" *ngIf="cargandoPermisos || cargandoSubProyectos" role="status">
+              <i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando...
+            </div>
+            <div class="ehh-mensaje" *ngIf="!cargandoPermisos && !cargandoSubProyectos && errorCarga" role="alert">
+              No se pudieron cargar los subproyectos disponibles.
+            </div>
+
+            <ng-container *ngIf="!cargandoPermisos && !cargandoSubProyectos && !errorCarga">
+
+              <!-- Pestañas -->
+              <div class="core-pestanas" role="tablist">
+                <button type="button" role="tab" [class.activa]="vista === 'asistencia'" [attr.aria-selected]="vista === 'asistencia'" (click)="vista = 'asistencia'">
+                  <i class="fa fa-calendar-check-o" aria-hidden="true"></i> Control de asistencia
+                </button>
+                <button type="button" role="tab" *ngIf="!soloLectura" [class.activa]="vista === 'trabajadores'" [attr.aria-selected]="vista === 'trabajadores'" (click)="vista = 'trabajadores'">
+                  <i class="fa fa-address-book-o" aria-hidden="true"></i> Trabajadores
+                  <span class="core-contador" title="Trabajadores activos">{{totalActivos}}</span>
+                </button>
+                <button type="button" role="tab" [class.activa]="vista === 'consolidado'" [attr.aria-selected]="vista === 'consolidado'" (click)="abrirConsolidado()">
+                  <i class="fa fa-bar-chart" aria-hidden="true"></i> Consolidado
+                </button>
+              </div>
+
+              <div *ngIf="soloLectura && !esCliente" role="status"
+                   style="display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:9px 14px;border:1px solid #c9dfec;border-left:4px solid #075f91;border-radius:6px;background:#f3f8fb;color:#3d4f5c;font-size:13px;">
+                <i class="fa fa-eye" aria-hidden="true" style="color:#075f91"></i>
+                <span><b>Solo lectura.</b> Solo el perfil Administración puede marcar asistencia y editar trabajadores.</span>
+              </div>
+
+              <!-- ===================== CONTROL DE ASISTENCIA ===================== -->
+              <div [hidden]="vista !== 'asistencia'">
+
+                <div class="core-barra">
+                  <div class="core-periodo">
+                    <label for="core-mes">Mes</label>
+                    <select id="core-mes" [(ngModel)]="mes" (ngModelChange)="cambiarPeriodo()">
+                      <option *ngFor="let m of meses; let i = index" [ngValue]="i + 1">{{m}}</option>
+                    </select>
+                    <label for="core-anio">Año</label>
+                    <select id="core-anio" [(ngModel)]="anio" (ngModelChange)="cambiarPeriodo()">
+                      <option *ngFor="let a of anios" [ngValue]="a">{{a}}</option>
+                    </select>
+                    <div class="core-quincenas">
+                      <button type="button" [class.activa]="quincena === 1" (click)="seleccionarQuincena(1)">1° quincena</button>
+                      <button type="button" [class.activa]="quincena === 2" (click)="seleccionarQuincena(2)">2° quincena</button>
+                    </div>
+                  </div>
+                  <dl class="core-totales">
+                    <div><dt>Subproyectos</dt><dd>{{grupos.length}}</dd></div>
+                    <div><dt>Trabajadores</dt><dd>{{totalTrabajadoresMes}}</dd></div>
+                    <div><dt>HH del mes</dt><dd>{{formatear(totalHH)}}</dd></div>
+                    <div class="core-total-pendiente" *ngIf="!soloLectura && subProyectosPendientes">
+                      <dt><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> Con días sin llenar</dt>
+                      <dd>{{subProyectosPendientes}}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <!-- Agregar trabajador de la agenda a un subproyecto -->
+                <form class="core-agregar" *ngIf="!soloLectura" (ngSubmit)="agregarTrabajador()">
+                  <span class="core-agregar-titulo"><i class="fa fa-user-plus" aria-hidden="true"></i> Agregar trabajador</span>
+                  <div class="core-campo core-campo-ancho">
+                    <label for="core-trabajador">Trabajador (agenda)</label>
+                    <input id="core-trabajador" name="trabajador" type="text" autocomplete="off" list="core-lista-agenda"
+                           placeholder="Busca por nombre o RUT" [(ngModel)]="textoTrabajador">
+                  </div>
+                  <div class="core-campo core-campo-ancho">
+                    <label for="core-subproyecto" class="core-label-sp">
+                      Lugar de trabajo (subproyecto)
+                      <button type="button" class="core-solo-activos" [class.activo]="soloSubProyectosActivos" (click)="alternarSoloActivos()"
+                              [title]="soloSubProyectosActivos ? 'Mostrando solo subproyectos activos. Clic para ver todos.' : 'Mostrando todos. Clic para ver solo los activos.'">
+                        <i class="fa" [ngClass]="soloSubProyectosActivos ? 'fa-check-square-o' : 'fa-square-o'" aria-hidden="true"></i>
+                        Solo activos ({{soloSubProyectosActivos ? subProyectosLista.length : totalSubProyectosActivos}} de {{subProyectos.length}})
+                      </button>
+                    </label>
+                    <input id="core-subproyecto" name="subproyecto" type="text" autocomplete="off" list="core-lista-subproyectos"
+                           [placeholder]="soloSubProyectosActivos ? 'Busca un subproyecto activo' : 'Busca el subproyecto'" [(ngModel)]="textoSubProyecto">
+                  </div>
+                  <button type="submit" class="core-boton-principal" [disabled]="agregando || cargandoAgenda">
+                    <i class="fa" [ngClass]="agregando ? 'fa-spinner fa-spin' : 'fa-plus'" aria-hidden="true"></i> Agregar
+                  </button>
+                  <span class="core-ok" *ngIf="mensajeAgregar"><i class="fa fa-check" aria-hidden="true"></i> {{mensajeAgregar}}</span>
+                  <span class="core-error" *ngIf="errorAgregar">{{errorAgregar}}</span>
+
+                  <datalist id="core-lista-agenda">
+                    <option *ngFor="let t of agendaActiva" [value]="etiquetaAgenda(t)">{{t.cargo}}</option>
+                  </datalist>
+                  <datalist id="core-lista-subproyectos">
+                    <option *ngFor="let sp of subProyectosLista" [value]="etiquetaSubProyecto(sp)"></option>
+                  </datalist>
+                </form>
+
+                <!-- Subproyectos que tenían gente el mes anterior y este mes aún no -->
+                <div class="core-anterior" *ngIf="!cargandoGrupos && !soloLectura && delMesAnterior.length">
+                  <span><i class="fa fa-history" aria-hidden="true"></i> En {{nombreMesAnterior}} había trabajadores en:</span>
+                  <button type="button" *ngFor="let item of delMesAnterior" (click)="traerDelMesAnterior(item)"
+                          [title]="'Abrir ' + item.grupo.nombre + ' para copiar sus trabajadores a ' + nombreMes">
+                    {{item.grupo.nombre}} <b>{{item.cantidad}}</b> <i class="fa fa-arrow-down" aria-hidden="true"></i>
+                  </button>
+                </div>
+
+                <div class="ehh-mensaje" *ngIf="cargandoGrupos"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando {{nombreMes}}...</div>
+                <div class="ehh-mensaje" *ngIf="!cargandoGrupos && errorGrupos" role="alert">
+                  No se pudo cargar la asistencia de {{nombreMes}}.
+                  <button type="button" (click)="cargarGrupos()">Reintentar</button>
+                </div>
+                <div class="core-vacio" *ngIf="!cargandoGrupos && !errorGrupos && !grupos.length">
+                  <i class="fa fa-users" aria-hidden="true"></i>
+                  <strong>No hay trabajadores en {{nombreMes}} {{anio}}</strong>
+                  <p *ngIf="!soloLectura">Agrega el primero arriba: eliges el trabajador de la agenda y el subproyecto donde trabaja.</p>
+                </div>
+
+                <!-- Un bloque por subproyecto, ordenados por nombre -->
+                <ng-container *ngIf="!cargandoGrupos && !errorGrupos">
+                  <div *ngFor="let g of grupos; trackBy: trackGrupo" [id]="'core-grupo-' + g.id" class="core-grupo">
+                    <app-control-asistencia
+                      [embebido]="true"
+                      [idSubProyecto]="g.idSubProyecto" [idProyecto]="g.idProyecto" [nombreSubProyecto]="g.nombre"
+                      [soloLectura]="soloLectura" [anios]="anios"
+                      [mesExterno]="mes" [anioExterno]="anio" [quincenaExterna]="quincena"
+                      [agenda]="agendaActiva" [ocupacion]="ocupacion"
+                      (trabajadorNuevo)="agregarAAgendaDesdeAsistencia($event)"
+                      (resumenCambio)="actualizarResumen($event)">
+                    </app-control-asistencia>
+                  </div>
+                </ng-container>
+
+                <p class="core-nota">
+                  Día: 1 es jornada completa (8,5 h), 0,5 media jornada, 0 si no trabajó y T si fue teletrabajo (cuenta como 1). H.E. va en horas. HH = días × 8,5 + horas extra
+                  (la capacitación se registra en el Programa SSO/MA). En azul, hoy; con punto rojo, días hábiles pasados sin marcar.
+                  Si un trabajador está en dos subproyectos, aparece en los dos: marca cada día en el subproyecto donde trabajó.
+                  <span class="core-ley core-ley-claro"></span> ya tiene horas ese día en otro subproyecto ·
+                  <span class="core-ley core-ley-oscuro"></span> jornada completa en otro subproyecto (bloqueado; pasa el mouse para ver dónde).
+                  Las horas de cada subproyecto pasan a sus Estadísticas HH (Tablero de Control › Estadísticas SSO/MA/INCS › Seguridad).
+                </p>
+              </div>
+
+              <!-- ===================== CONSOLIDADO (mensual / anual) ===================== -->
+              <div *ngIf="vista === 'consolidado'" class="cons">
+
+                <div class="core-barra">
+                  <div class="core-periodo">
+                    <div class="core-quincenas cons-vistas">
+                      <button type="button" [class.activa]="vistaConsolidado === 'mensual'" (click)="vistaConsolidado = 'mensual'">
+                        <i class="fa fa-calendar" aria-hidden="true"></i> Mensual
+                      </button>
+                      <button type="button" [class.activa]="vistaConsolidado === 'anual'" (click)="vistaConsolidado = 'anual'">
+                        <i class="fa fa-calendar-o" aria-hidden="true"></i> Anual
+                      </button>
+                    </div>
+                    <ng-container *ngIf="vistaConsolidado === 'mensual'">
+                      <label for="cons-mes">Mes</label>
+                      <select id="cons-mes" [(ngModel)]="consMes" (ngModelChange)="cambiarMesConsolidado()">
+                        <option *ngFor="let m of meses; let i = index" [ngValue]="i + 1">{{m}}</option>
+                      </select>
+                    </ng-container>
+                    <label for="cons-anio">Año</label>
+                    <select id="cons-anio" [(ngModel)]="consAnio" (ngModelChange)="cambiarAnioConsolidado()">
+                      <option *ngFor="let a of anios" [ngValue]="a">{{a}}</option>
+                    </select>
+                  </div>
+                  <div class="cons-buscador">
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                    <input type="text" placeholder="Buscar trabajador, RUT, cargo o subproyecto"
+                           [(ngModel)]="busquedaConsolidado" (ngModelChange)="filtrarConsolidado()">
+                  </div>
+                </div>
+
+                <div class="ehh-mensaje" *ngIf="cargandoConsolidado"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Armando consolidado {{consAnio}}...</div>
+                <div class="ehh-mensaje" *ngIf="!cargandoConsolidado && errorConsolidado" role="alert">
+                  No se pudo cargar el consolidado.
+                  <button type="button" (click)="cargarConsolidado()">Reintentar</button>
+                </div>
+
+                <!-- ---------- MENSUAL ---------- -->
+                <ng-container *ngIf="!cargandoConsolidado && !errorConsolidado && vistaConsolidado === 'mensual'">
+                  <div class="cons-kpis">
+                    <div class="cons-kpi cons-kpi-hh">
+                      <span class="cons-kpi-ico"><i class="fa fa-clock-o" aria-hidden="true"></i></span>
+                      <div><span>HH trabajadas · {{meses[consMes - 1]}}</span><strong>{{formatear(consTotMes.hh)}}</strong>
+                        <small class="cons-kpi-sub">{{consTotMes.personas ? formatear(consTotMes.hh / consTotMes.personas) : 0}} HH por persona</small></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-azul">
+                      <span class="cons-kpi-ico"><i class="fa fa-users" aria-hidden="true"></i></span>
+                      <div><span>Personas</span><strong>{{consTotMes.personas}}</strong></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-naranjo">
+                      <span class="cons-kpi-ico"><i class="fa fa-map-marker" aria-hidden="true"></i></span>
+                      <div><span>Subproyectos</span><strong>{{consTotMes.sps}}</strong></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-verde">
+                      <span class="cons-kpi-ico"><i class="fa fa-calendar-check-o" aria-hidden="true"></i></span>
+                      <div><span>Días trabajados</span><strong>{{formatear(consTotMes.dias)}}</strong>
+                        <small class="cons-kpi-sub" *ngIf="consTotMes.tele">{{consTotMes.tele}} en teletrabajo</small></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-morado">
+                      <span class="cons-kpi-ico"><i class="fa fa-bolt" aria-hidden="true"></i></span>
+                      <div><span>Horas extra</span><strong>{{formatear(consTotMes.extra)}}</strong></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-rojo" [class.cons-kpi-alerta]="consTotMes.faltas">
+                      <span class="cons-kpi-ico"><i class="fa fa-user-times" aria-hidden="true"></i></span>
+                      <div><span>Ausencias</span><strong>{{consTotMes.aus}}</strong>
+                        <small class="cons-kpi-sub" *ngIf="consTotMes.faltas">{{consTotMes.faltas}} injustificada{{consTotMes.faltas === 1 ? '' : 's'}}</small>
+                        <small class="cons-kpi-sub" *ngIf="!consTotMes.faltas">sin faltas injustificadas</small></div>
+                    </div>
+                  </div>
+
+                  <div class="cons-graficos" *ngIf="consObras.length">
+                    <section class="cons-graf cons-graf-completo">
+                      <h6>
+                        <i class="fa fa-bar-chart" aria-hidden="true"></i> HH trabajadas por mes y obra · {{consAnio}}
+                        <small>{{obraSel ? 'Solo ' + nombreObraSel : 'Desde Control de asistencia'}} · clic en un mes para verlo</small>
+                      </h6>
+
+                      <!-- Leyenda: clic en una obra para verla sola -->
+                      <div class="cons-apil-ley" *ngIf="consObras.length">
+                        <button type="button" class="cons-apil-chip" [class.activa]="!obraSel" (click)="obraSel && elegirObra(obraSel)">
+                          Todas <b>{{formatear(consTotAnio.hh)}}</b> <small>en {{consAnio}}</small>
+                        </button>
+                        <button type="button" class="cons-apil-chip" *ngFor="let o of consObras"
+                                [class.activa]="obraSel === o.id" [class.apagada]="obraSel && obraSel !== o.id"
+                                (click)="elegirObra(o.id)" [title]="o.nombre + ': ' + formatear(o.total) + ' HH en ' + consAnio">
+                          <i [style.background]="o.color"></i>{{o.nombre}} <b>{{formatear(o.total)}}</b>
+                        </button>
+                      </div>
+
+                      <div class="cons-columnas">
+                        <button type="button" class="cons-col" *ngFor="let c of consApilado"
+                                [class.cons-col-actual]="c.mes === consMes" [class.cons-col-vacia]="!c.total"
+                                (click)="verMesConsolidado(c.mes)" [title]="c.texto">
+                          <span class="cons-col-valor">{{c.total ? formatear(c.total) : ''}}</span>
+                          <span class="cons-col-pista">
+                            <span class="cons-apil-fill" [style.height.%]="c.pct">
+                              <span class="cons-apil-seg" *ngFor="let s of c.segs" [style.height.%]="s.pct" [style.background]="s.color"></span>
+                            </span>
+                          </span>
+                          <span class="cons-col-mes">{{c.nombre}}</span>
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+
+                  <div class="cons-graficos cons-graficos-2" *ngIf="consMensual.length">
+                    <section class="cons-graf cons-graf-ancho">
+                      <h6><i class="fa fa-bar-chart" aria-hidden="true"></i> HH por subproyecto <small>{{meses[consMes - 1]}} {{consAnio}}</small></h6>
+                      <div class="cons-mix">
+                        <div class="cons-mix-barra">
+                          <div class="cons-mix-j" [style.width.%]="consMixMes.pctJornada" [title]="'Jornada: ' + formatear(consMixMes.jornada) + ' HH'"></div>
+                          <div class="cons-mix-e" [style.width.%]="consMixMes.pctExtra" [title]="'Horas extra: ' + formatear(consMixMes.extra) + ' HH'"></div>
+                        </div>
+                        <div class="cons-mix-ley">
+                          <span><i class="cons-mix-j"></i> Jornada <b>{{formatear(consMixMes.jornada)}}</b> ({{consMixMes.pctJornada}}%)</span>
+                          <span><i class="cons-mix-e"></i> Horas extra <b>{{formatear(consMixMes.extra)}}</b> ({{consMixMes.pctExtra}}%)</span>
+                        </div>
+                      </div>
+                      <div class="cons-hbarras" *ngIf="consGrafSpMes.length">
+                        <div class="cons-hbarra" *ngFor="let b of consGrafSpMes">
+                          <div class="cons-hbarra-cab">
+                            <span class="cons-hbarra-nombre" [title]="b.nombre"><i [style.background]="b.color"></i>{{b.nombre}}</span>
+                            <span class="cons-hbarra-valor"><b>{{formatear(b.valor)}}</b> HH<small *ngIf="b.sub"> · {{b.sub}}</small></span>
+                          </div>
+                          <div class="cons-hbarra-pista"><div class="cons-hbarra-fill" [style.width.%]="b.pct" [style.background]="b.color"></div></div>
+                        </div>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="!consGrafSpMes.length">Sin datos</div>
+                    </section>
+                    <section class="cons-graf">
+                      <h6><i class="fa fa-pie-chart" aria-hidden="true"></i> Ausencias por motivo</h6>
+                      <div class="cons-dona-caja" *ngIf="consDonaMes.length">
+                        <div class="cons-dona-svg"><svg viewBox="0 0 42 42" width="120" height="120" class="cons-dona" aria-hidden="true">
+                          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#eef1f4" stroke-width="6"></circle>
+                          <circle *ngFor="let d of consDonaMes" cx="21" cy="21" r="15.915" fill="none" stroke-width="6"
+                                  [attr.stroke]="d.color" [attr.stroke-dasharray]="d.dash" [attr.stroke-dashoffset]="d.offset"></circle>
+                          <text x="21" y="21" class="cons-dona-num">{{consAusMesTotal}}</text>
+                          <text x="21" y="26.5" class="cons-dona-txt">ausencias</text>
+                        </svg></div>
+                        <ul class="cons-dona-ley">
+                          <li *ngFor="let d of consDonaMes">
+                            <i [style.background]="d.color"></i>
+                            <span class="cons-dona-nombre">{{d.t}}</span>
+                            <b>{{d.n}}</b><small>{{d.pct}}%</small>
+                          </li>
+                        </ul>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="!consDonaMes.length"><i class="fa fa-smile-o" aria-hidden="true"></i> Sin ausencias registradas</div>
+                    </section>
+                  </div>
+
+                  <div class="core-vacio" *ngIf="!consMensual.length">
+                    <i class="fa fa-users" aria-hidden="true"></i>
+                    <strong>Sin asistencia en {{meses[consMes - 1]}} {{consAnio}}</strong>
+                    <p *ngIf="busquedaConsolidado">Nadie coincide con "{{busquedaConsolidado}}".</p>
+                  </div>
+
+                  <section class="core-panel" *ngIf="consMensual.length">
+                    <h6><i class="fa fa-calendar" aria-hidden="true"></i> Dónde estuvo el personal · {{meses[consMes - 1]}} {{consAnio}}</h6>
+                    <div class="core-tabla-scroll">
+                      <table class="cons-tabla">
+                        <thead>
+                          <tr>
+                            <th class="cons-col-num">N°</th>
+                            <th class="cons-izq">Trabajador</th>
+                            <th class="cons-izq">Subproyecto(s)</th>
+                            <th>Días</th>
+                            <th>H.E.</th>
+                            <th class="cons-col-hh">HH</th>
+                            <th>Ausencias</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <ng-container *ngFor="let f of consMensual; let n = index">
+                            <tr class="cons-fila-persona" [class.con-detalle]="f.sps.length > 1" (click)="f.sps.length > 1 && (f.abierta = !f.abierta)">
+                              <td class="cons-col-num">{{n + 1}}</td>
+                              <td class="cons-izq">
+                                <strong>{{f.persona.nombre}}</strong>
+                                <small>{{f.persona.rut || '—'}}<ng-container *ngIf="f.persona.cargo"> · {{f.persona.cargo}}</ng-container></small>
+                              </td>
+                              <td class="cons-izq">
+                                <span class="cons-sp" *ngFor="let sp of f.sps" [title]="sp.nombre + ': ' + formatear(sp.hh) + ' HH'">{{sp.nombre}}</span>
+                                <i class="fa cons-flecha" *ngIf="f.sps.length > 1" [ngClass]="f.abierta ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+                              </td>
+                              <td>
+                                {{formatear(f.dias)}}
+                                <span class="cons-tt" *ngIf="f.tele" [title]="f.tele + (f.tele === 1 ? ' día' : ' días') + ' en teletrabajo (incluidos en Días)'">T {{f.tele}}</span>
+                              </td>
+                              <td>{{formatear(f.extra)}}</td>
+                              <td class="cons-col-hh">
+                                <div class="cons-celda-barra">
+                                  <span>{{formatear(f.hh)}}</span>
+                                  <i><b [style.width.%]="anchoBarraMes(f.hh)"></b></i>
+                                </div>
+                              </td>
+                              <td>
+                                <span class="cons-aus" *ngFor="let m of motivosAusencia" [hidden]="!f.aus[m.v]" [ngClass]="'ca-aus-' + m.v" [title]="m.t">{{m.letra}} {{f.aus[m.v]}}</span>
+                                <span class="cons-guion" *ngIf="!f.ausTotal">—</span>
+                              </td>
+                            </tr>
+                            <ng-container *ngIf="f.abierta && f.sps.length > 1">
+                              <tr class="cons-fila-sp" *ngFor="let sp of f.sps">
+                                <td></td>
+                                <td class="cons-izq"></td>
+                                <td class="cons-izq"><i class="fa fa-map-marker" aria-hidden="true"></i> {{sp.nombre}}</td>
+                                <td>{{formatear(sp.dias)}}</td>
+                                <td>{{formatear(sp.extra)}}</td>
+                                <td class="cons-col-hh">{{formatear(sp.hh)}}</td>
+                                <td></td>
+                              </tr>
+                            </ng-container>
+                          </ng-container>
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td></td>
+                            <td class="cons-izq">Total {{meses[consMes - 1]}}</td>
+                            <td class="cons-izq">{{consTotMes.sps}} subproyecto{{consTotMes.sps === 1 ? '' : 's'}}</td>
+                            <td>{{formatear(consTotMes.dias)}}</td>
+                            <td>{{formatear(consTotMes.extra)}}</td>
+                            <td class="cons-col-hh">{{formatear(consTotMes.hh)}}</td>
+                            <td>{{consTotMes.aus || '—'}}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </section>
+                </ng-container>
+
+                <!-- ---------- ANUAL ---------- -->
+                <ng-container *ngIf="!cargandoConsolidado && !errorConsolidado && vistaConsolidado === 'anual'">
+                  <div class="cons-kpis">
+                    <div class="cons-kpi cons-kpi-hh">
+                      <span class="cons-kpi-ico"><i class="fa fa-clock-o" aria-hidden="true"></i></span>
+                      <div><span>HH trabajadas {{consAnio}}</span><strong>{{formatear(consTotAnio.hh)}}</strong>
+                        <small class="cons-kpi-sub">{{formatear(consResAnio.promedio)}} HH promedio por mes</small></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-azul">
+                      <span class="cons-kpi-ico"><i class="fa fa-users" aria-hidden="true"></i></span>
+                      <div><span>Personas en el año</span><strong>{{consTotAnio.personas}}</strong></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-naranjo">
+                      <span class="cons-kpi-ico"><i class="fa fa-map-marker" aria-hidden="true"></i></span>
+                      <div><span>Subproyectos</span><strong>{{consTotAnio.sps}}</strong></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-verde">
+                      <span class="cons-kpi-ico"><i class="fa fa-calendar-check-o" aria-hidden="true"></i></span>
+                      <div><span>Días trabajados</span><strong>{{formatear(consTotAnio.dias)}}</strong>
+                        <small class="cons-kpi-sub">{{consResAnio.mesesConDatos}} mes{{consResAnio.mesesConDatos === 1 ? '' : 'es'}} con registros<ng-container *ngIf="consTotAnio.tele"> · {{consTotAnio.tele}} en teletrabajo</ng-container></small></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-morado">
+                      <span class="cons-kpi-ico"><i class="fa fa-star" aria-hidden="true"></i></span>
+                      <div><span>Mes con más HH</span><strong>{{consResAnio.mejorHH ? consResAnio.mejorMes : '—'}}</strong>
+                        <small class="cons-kpi-sub" *ngIf="consResAnio.mejorHH">{{formatear(consResAnio.mejorHH)}} HH</small></div>
+                    </div>
+                    <div class="cons-kpi cons-kpi-rojo">
+                      <span class="cons-kpi-ico"><i class="fa fa-user-times" aria-hidden="true"></i></span>
+                      <div><span>Ausencias del año</span><strong>{{consAusAnioTotal}}</strong>
+                        <small class="cons-kpi-sub">{{formatear(consResAnio.extra)}} horas extra</small></div>
+                    </div>
+                  </div>
+
+                  <div class="cons-graficos">
+                    <section class="cons-graf cons-graf-completo">
+                      <h6>
+                        <i class="fa fa-bar-chart" aria-hidden="true"></i> HH trabajadas por año
+                        <small>{{obraSel ? 'Solo ' + nombreObraSel : 'Desde Control de asistencia'}} · clic en un año para verlo</small>
+                      </h6>
+                      <!-- Leyenda: clic en una obra para verla sola -->
+                      <div class="cons-apil-ley" *ngIf="consObras.length">
+                        <button type="button" class="cons-apil-chip" [class.activa]="!obraSel" (click)="obraSel && elegirObra(obraSel)">
+                          Todas <b>{{formatear(consTotAnio.hh)}}</b>
+                        </button>
+                        <button type="button" class="cons-apil-chip" *ngFor="let o of consObras"
+                                [class.activa]="obraSel === o.id" [class.apagada]="obraSel && obraSel !== o.id"
+                                (click)="elegirObra(o.id)" [title]="o.nombre + ': ' + formatear(o.total) + ' HH en ' + consAnio">
+                          <i [style.background]="o.color"></i>{{o.nombre}} <b>{{formatear(o.total)}}</b>
+                        </button>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="cargandoPorAnio"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando...</div>
+                      <div class="cons-graf-vacio" *ngIf="!cargandoPorAnio && errorPorAnio">
+                        No se pudieron cargar los años. <a href="javascript:void(0)" (click)="cargarPorAnio()">Reintentar</a>
+                      </div>
+                      <div class="cons-columnas cons-columnas-anio" *ngIf="!cargandoPorAnio && !errorPorAnio && consPorAnio.length">
+                        <button type="button" class="cons-col" *ngFor="let c of consPorAnio"
+                                [class.cons-col-actual]="c.actual" [class.cons-col-vacia]="!c.total"
+                                (click)="verAnioConsolidado(c.anio)" [title]="c.texto">
+                          <span class="cons-col-valor">{{c.total ? formatear(c.total) : ''}}</span>
+                          <span class="cons-col-pista">
+                            <span class="cons-apil-fill" [style.height.%]="c.pct">
+                              <span class="cons-apil-seg" *ngFor="let s of c.segs" [style.height.%]="s.pct" [style.background]="s.color"></span>
+                            </span>
+                          </span>
+                          <span class="cons-col-mes">{{c.anio}}</span>
+                        </button>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="!cargandoPorAnio && !errorPorAnio && !consPorAnio.length">Sin datos</div>
+                    </section>
+                  </div>
+
+                  <div class="cons-graficos cons-graficos-2" *ngIf="consAnual.length">
+                    <section class="cons-graf cons-graf-ancho">
+                      <h6><i class="fa fa-bar-chart" aria-hidden="true"></i> HH por subproyecto <small>% del total del año</small></h6>
+                      <div class="cons-hbarras" *ngIf="consGrafSpAnio.length">
+                        <div class="cons-hbarra" *ngFor="let b of consGrafSpAnio">
+                          <div class="cons-hbarra-cab">
+                            <span class="cons-hbarra-nombre" [title]="b.nombre"><i [style.background]="b.color"></i>{{b.nombre}}</span>
+                            <span class="cons-hbarra-valor"><b>{{formatear(b.valor)}}</b> HH<small *ngIf="b.sub"> · {{b.sub}}</small></span>
+                          </div>
+                          <div class="cons-hbarra-pista"><div class="cons-hbarra-fill" [style.width.%]="b.pct" [style.background]="b.color"></div></div>
+                        </div>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="!consGrafSpAnio.length">Sin datos</div>
+                    </section>
+                    <section class="cons-graf">
+                      <h6><i class="fa fa-pie-chart" aria-hidden="true"></i> Ausencias por motivo</h6>
+                      <div class="cons-dona-caja" *ngIf="consDonaAnio.length">
+                        <div class="cons-dona-svg"><svg viewBox="0 0 42 42" width="120" height="120" class="cons-dona" aria-hidden="true">
+                          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#eef1f4" stroke-width="6"></circle>
+                          <circle *ngFor="let d of consDonaAnio" cx="21" cy="21" r="15.915" fill="none" stroke-width="6"
+                                  [attr.stroke]="d.color" [attr.stroke-dasharray]="d.dash" [attr.stroke-dashoffset]="d.offset"></circle>
+                          <text x="21" y="21" class="cons-dona-num">{{consAusAnioTotal}}</text>
+                          <text x="21" y="26.5" class="cons-dona-txt">ausencias</text>
+                        </svg></div>
+                        <ul class="cons-dona-ley">
+                          <li *ngFor="let d of consDonaAnio">
+                            <i [style.background]="d.color"></i>
+                            <span class="cons-dona-nombre">{{d.t}}</span>
+                            <b>{{d.n}}</b><small>{{d.pct}}%</small>
+                          </li>
+                        </ul>
+                      </div>
+                      <div class="cons-graf-vacio" *ngIf="!consDonaAnio.length"><i class="fa fa-smile-o" aria-hidden="true"></i> Sin ausencias registradas</div>
+                    </section>
+                  </div>
+
+                  <div class="core-vacio" *ngIf="!consAnual.length">
+                    <i class="fa fa-users" aria-hidden="true"></i>
+                    <strong>Sin asistencia en {{consAnio}}</strong>
+                  </div>
+
+                  <section class="core-panel" *ngIf="consAnualBarras.length">
+                    <h6><i class="fa fa-user" aria-hidden="true"></i> HH trabajadas por trabajador · {{consAnio}} <small>de mayor a menor · pasa el mouse para ver el detalle por mes</small></h6>
+                    <div class="cons-trab">
+                      <div class="cons-trab-fila" *ngFor="let t of consAnualBarras; let n = index" [title]="t.texto">
+                        <span class="cons-trab-num">{{n + 1}}</span>
+                        <div class="cons-trab-info">
+                          <div class="cons-trab-cab">
+                            <span class="cons-trab-nombre">{{t.nombre}}</span>
+                            <span class="cons-trab-valor"><b>{{formatear(t.hh)}}</b> HH</span>
+                          </div>
+                          <div class="cons-trab-pista"><div class="cons-trab-fill" [style.width.%]="t.pct"></div></div>
+                          <small class="cons-trab-sub">
+                            {{formatear(t.dias)}} días<ng-container *ngIf="t.extra"> · {{formatear(t.extra)}} H.E.</ng-container>
+                            · {{t.sps.length}} obra{{t.sps.length === 1 ? '' : 's'}}<ng-container *ngIf="t.ausTotal"> · {{t.ausTotal}} ausencia{{t.ausTotal === 1 ? '' : 's'}}</ng-container>
+                          </small>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="core-panel" *ngIf="consPorSp.length">
+                    <h6><i class="fa fa-map-marker" aria-hidden="true"></i> HH por subproyecto · {{consAnio}}</h6>
+                    <div class="core-tabla-scroll">
+                      <table class="cons-tabla cons-tabla-anual">
+                        <thead>
+                          <tr>
+                            <th class="cons-col-num">N°</th>
+                            <th class="cons-izq cons-col-nombre">Subproyecto</th>
+                            <th *ngFor="let m of mesesCortos; let i = index" class="cons-col-mes" [class.cons-mes-actual]="esMesActualCons(i + 1)">{{m}}</th>
+                            <th>Personas</th>
+                            <th class="cons-col-hh">Total HH</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr *ngFor="let sp of consPorSp; let n = index">
+                            <td class="cons-col-num">{{n + 1}}</td>
+                            <td class="cons-izq cons-col-nombre"><strong>{{sp.nombre}}</strong></td>
+                            <td *ngFor="let v of sp.meses; let i = index" class="cons-col-mes" [class.cons-mes-actual]="esMesActualCons(i + 1)" [class.cons-con-dato]="v">{{v ? formatear(v) : ''}}</td>
+                            <td>{{sp.personas}}</td>
+                            <td class="cons-col-hh">{{formatear(sp.total)}}</td>
+                          </tr>
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td></td>
+                            <td class="cons-izq">Total</td>
+                            <td *ngFor="let t of consTotAnio.meses; let i = index" class="cons-col-mes" [class.cons-mes-actual]="esMesActualCons(i + 1)">{{t ? formatear(t) : ''}}</td>
+                            <td>{{consTotAnio.personas}}</td>
+                            <td class="cons-col-hh">{{formatear(consTotAnio.hh)}}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </section>
+                </ng-container>
+
+                <p class="core-nota">
+                  HH = días × 8,5 + horas extra (la capacitación va en el Programa SSO/MA). Una persona se junta por su ficha de la agenda, su RUT o su nombre,
+                  aunque haya trabajado en varios subproyectos. Las ausencias son los días justificados con motivo (L, V, P, S, O) y las faltas injustificadas (F).
+                  El teletrabajo (T) no es ausencia: cuenta como día trabajado y suma HH.
+                </p>
+              </div>
+
+              <!-- ===================== TRABAJADORES (agenda + ficha) ===================== -->
+              <div *ngIf="vista === 'trabajadores' && !soloLectura">
+
+                <!-- Ficha del trabajador -->
+                <form id="core-ficha" class="core-panel fic" *ngIf="fichaAbierta" (ngSubmit)="guardarFormulario()">
+                  <div class="fic-cab">
+                    <h6>
+                      <i class="fa" [ngClass]="formulario.id ? 'fa-pencil' : 'fa-user-plus'" aria-hidden="true"></i>
+                      {{formulario.id ? 'Ficha de ' + formulario.nombre + ' ' + formulario.apellido : 'Nuevo trabajador'}}
+                    </h6>
+                    <div class="fic-estado" role="radiogroup" aria-label="Estado del trabajador">
+                      <button type="button" role="radio" [class.activa]="fichaForm.estado !== 'finiquitado'" [attr.aria-checked]="fichaForm.estado !== 'finiquitado'"
+                              (click)="marcarActivo()">
+                        <i class="fa fa-check-circle" aria-hidden="true"></i> Activo
+                      </button>
+                      <button type="button" role="radio" class="fic-estado-fin" [class.activa]="fichaForm.estado === 'finiquitado'" [attr.aria-checked]="fichaForm.estado === 'finiquitado'"
+                              (click)="marcarFiniquitado()">
+                        <i class="fa fa-ban" aria-hidden="true"></i> Finiquitado
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Datos personales -->
+                  <div class="fic-seccion"><i class="fa fa-id-card-o" aria-hidden="true"></i> Datos personales <small>(*) obligatorios</small></div>
+                  <div class="fic-grid">
+                    <div class="core-campo">
+                      <label for="core-form-rut">RUT</label>
+                      <input id="core-form-rut" name="rut" type="text" autocomplete="off" placeholder="12.345.678-9"
+                             [(ngModel)]="formulario.rut" (blur)="formatearRutFormulario()">
+                    </div>
+                    <div class="core-campo">
+                      <label for="core-form-nombre">Nombres *</label>
+                      <input id="core-form-nombre" name="nombre" type="text" autocomplete="off" [(ngModel)]="formulario.nombre">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-paterno">Apellido paterno *</label>
+                      <input id="fic-paterno" name="paterno" type="text" autocomplete="off" [(ngModel)]="fichaForm.paterno">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-materno">Apellido materno</label>
+                      <input id="fic-materno" name="materno" type="text" autocomplete="off" [(ngModel)]="fichaForm.materno">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-nacimiento">Fecha de nacimiento <em *ngIf="edad(fichaForm.fechaNacimiento) !== null">({{edad(fichaForm.fechaNacimiento)}} años)</em></label>
+                      <input id="fic-nacimiento" name="fechaNacimiento" type="date" [(ngModel)]="fichaForm.fechaNacimiento">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-genero">Género</label>
+                      <select id="fic-genero" name="genero" [(ngModel)]="fichaForm.genero">
+                        <option value="">Seleccionar</option>
+                        <option *ngFor="let o of opcionesGenero" [value]="o">{{o}}</option>
+                      </select>
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-nacionalidad">Nacionalidad</label>
+                      <input id="fic-nacionalidad" name="nacionalidad" type="text" autocomplete="off" [(ngModel)]="fichaForm.nacionalidad">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-civil">Estado civil</label>
+                      <select id="fic-civil" name="estadoCivil" [(ngModel)]="fichaForm.estadoCivil">
+                        <option value="">Seleccionar</option>
+                        <option *ngFor="let o of opcionesEstadoCivil" [value]="o">{{o}}</option>
+                      </select>
+                    </div>
+                    <div class="core-campo fic-doble">
+                      <label for="fic-direccion">Dirección</label>
+                      <input id="fic-direccion" name="direccion" type="text" autocomplete="off" [(ngModel)]="fichaForm.direccion">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-comuna">Comuna</label>
+                      <input id="fic-comuna" name="comuna" type="text" autocomplete="off" [(ngModel)]="fichaForm.comuna">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-telefono">Teléfono</label>
+                      <input id="fic-telefono" name="telefono" type="tel" autocomplete="off" [(ngModel)]="fichaForm.telefono">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-celular">Celular</label>
+                      <input id="fic-celular" name="celular" type="tel" autocomplete="off" placeholder="+56 9 ..." [(ngModel)]="fichaForm.celular">
+                    </div>
+                    <div class="core-campo fic-doble">
+                      <label for="fic-email">E-mail <em>(personal, no corporativo)</em></label>
+                      <input id="fic-email" name="email" type="email" autocomplete="off" [(ngModel)]="fichaForm.email">
+                    </div>
+                  </div>
+
+                  <!-- Previsión -->
+                  <div class="fic-seccion fic-seccion-prev"><i class="fa fa-heartbeat" aria-hidden="true"></i> Información previsional</div>
+                  <div class="fic-grid">
+                    <div class="core-campo">
+                      <label for="fic-afp">AFP</label>
+                      <select id="fic-afp" name="afp" [(ngModel)]="fichaForm.afp">
+                        <option value="">Seleccionar</option>
+                        <option *ngFor="let o of opcionesAfp" [value]="o">{{o}}</option>
+                      </select>
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-salud">Salud (Fonasa / Isapre)</label>
+                      <select id="fic-salud" name="salud" [(ngModel)]="fichaForm.salud">
+                        <option value="">Seleccionar</option>
+                        <option *ngFor="let o of opcionesSalud" [value]="o">{{o}}</option>
+                      </select>
+                    </div>
+                    <div class="core-campo fic-check">
+                      <label class="fic-check-label">
+                        <input type="checkbox" name="jubilado" [(ngModel)]="fichaForm.jubilado"> Jubilado(a)
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- Contrato -->
+                  <div class="fic-seccion fic-seccion-contrato"><i class="fa fa-file-text-o" aria-hidden="true"></i> Información contractual</div>
+                  <div class="fic-grid">
+                    <div class="core-campo">
+                      <label for="fic-contrato">Tipo de contrato *</label>
+                      <select id="fic-contrato" name="tipoContrato" [(ngModel)]="fichaForm.tipoContrato">
+                        <option value="">Seleccionar</option>
+                        <option *ngFor="let o of opcionesContrato" [value]="o">{{o}}</option>
+                      </select>
+                    </div>
+                    <div class="core-campo">
+                      <label for="core-form-cargo">Cargo</label>
+                      <input id="core-form-cargo" name="cargo" type="text" autocomplete="off" placeholder="Ej: Experto en Prevención de Riesgos" [(ngModel)]="formulario.cargo">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-inicio">Fecha de inicio *</label>
+                      <input id="fic-inicio" name="fechaInicio" type="date" [(ngModel)]="fichaForm.fechaInicio">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-termino">Fecha de término {{terminoOpcional(fichaForm.tipoContrato) ? '' : '*'}} <em *ngIf="terminoOpcional(fichaForm.tipoContrato)">(opcional)</em></label>
+                      <input id="fic-termino" name="fechaTermino" type="date" [min]="fichaForm.fechaInicio" [(ngModel)]="fichaForm.fechaTermino">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-renta">Renta ($)</label>
+                      <input id="fic-renta" name="renta" type="number" min="0" step="1" placeholder="0" [(ngModel)]="fichaForm.renta">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-colacion">Colación ($)</label>
+                      <input id="fic-colacion" name="colacion" type="number" min="0" step="1" placeholder="0" [(ngModel)]="fichaForm.colacion">
+                    </div>
+                    <div class="core-campo">
+                      <label for="fic-movilizacion">Movilización ($)</label>
+                      <input id="fic-movilizacion" name="movilizacion" type="number" min="0" step="1" placeholder="0" [(ngModel)]="fichaForm.movilizacion">
+                    </div>
+                  </div>
+                  <div class="fic-vencido" *ngIf="fichaVencida" role="alert">
+                    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                    <span>El contrato terminó el <b>{{fechaCorta(fichaForm.fechaTermino)}}</b>. Sube el finiquito con su causal, o extiende la fecha de término si se renovó.</span>
+                    <button type="button" (click)="marcarFiniquitado()">Finiquitar</button>
+                  </div>
+                  <p class="fic-ayuda" *ngIf="fichaForm.estado !== 'finiquitado' && !fichaVencida">
+                    <i class="fa fa-info-circle" aria-hidden="true"></i>
+                    Cuando pase la fecha de término se va a avisar que el contrato venció, para subir el finiquito y su causal.
+                  </p>
+
+                  <!-- Finiquito -->
+                  <ng-container *ngIf="fichaForm.estado === 'finiquitado'">
+                    <div class="fic-seccion fic-seccion-fin"><i class="fa fa-ban" aria-hidden="true"></i> Finiquito</div>
+                    <div class="fic-grid">
+                      <div class="core-campo">
+                        <label for="fic-finiquito">Fecha de finiquito *</label>
+                        <input id="fic-finiquito" name="fechaFiniquito" type="date" [min]="fichaForm.fechaInicio" [(ngModel)]="fichaForm.fechaFiniquito">
+                      </div>
+                      <div class="core-campo fic-triple">
+                        <label for="fic-motivo">Causal *</label>
+                        <select id="fic-motivo" name="motivoFiniquito" [(ngModel)]="fichaForm.motivoFiniquito">
+                          <option value="">Seleccionar</option>
+                          <option *ngFor="let c of causalesFiniquito" [value]="c">{{c}}</option>
+                        </select>
+                      </div>
+                      <div class="core-campo fic-completo">
+                        <label for="fic-detalle">Razón del finiquito *</label>
+                        <textarea id="fic-detalle" name="detalleFiniquito" rows="2" placeholder="Ej: Terminó su contrato a plazo fijo en la obra y no se renovó."
+                                  [(ngModel)]="fichaForm.detalleFiniquito"></textarea>
+                      </div>
+                      <div class="core-campo fic-completo">
+                        <label>Documento del finiquito *</label>
+                        <div class="fic-adjunto">
+                          <a *ngIf="fichaForm.adjuntoFiniquito?.url && !archivoFiniquito" class="fic-archivo" [href]="fichaForm.adjuntoFiniquito.url" target="_blank" rel="noopener"
+                             [title]="fichaForm.adjuntoFiniquito.nombre">
+                            <i class="fa fa-file-pdf-o" aria-hidden="true"></i> {{fichaForm.adjuntoFiniquito.nombre}}
+                          </a>
+                          <span *ngIf="archivoFiniquito" class="fic-archivo fic-archivo-nuevo" [title]="archivoFiniquito.name">
+                            <i class="fa fa-paperclip" aria-hidden="true"></i> {{archivoFiniquito.name}} <small>(se sube al guardar)</small>
+                          </span>
+                          <button type="button" class="core-icono core-icono-peligro" *ngIf="archivoFiniquito || fichaForm.adjuntoFiniquito?.url"
+                                  title="Quitar documento" (click)="quitarArchivoFiniquito()"><i class="fa fa-times" aria-hidden="true"></i></button>
+                          <label class="core-boton fic-subir">
+                            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+                            {{archivoFiniquito || fichaForm.adjuntoFiniquito?.url ? 'Cambiar documento' : 'Adjuntar finiquito'}}
+                            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" (change)="seleccionarArchivoFiniquito($event.target)">
+                          </label>
+                          <small class="fic-ayuda-inline">PDF, imagen o Word · máx. 20 MB</small>
+                        </div>
+                      </div>
+                    </div>
+                  </ng-container>
+
+                  <div class="fic-pie">
+                    <span class="core-error" *ngIf="errorFormulario">{{errorFormulario}}</span>
+                    <button type="button" class="core-boton" (click)="cancelarFormulario()">Cancelar</button>
+                    <button type="submit" class="core-boton-principal" [disabled]="guardandoFormulario">
+                      <i class="fa" [ngClass]="guardandoFormulario ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></i>
+                      {{formulario.id ? 'Guardar cambios' : 'Agregar a la agenda'}}
+                    </button>
+                  </div>
+                </form>
+
+                <div class="fic-aviso" *ngIf="!cargandoAgenda && totalPendientes" role="alert">
+                  <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                  <span>
+                    <b>{{totalPendientes}}</b> {{totalPendientes === 1 ? 'trabajador tiene' : 'trabajadores tienen'}} el contrato vencido:
+                    hay que subir el finiquito y poner la causal (o extender la fecha de término si se renovó).
+                  </span>
+                  <button type="button" (click)="cambiarFiltroAgenda('pendientes')">Ver vencidos</button>
+                </div>
+
+                <section class="core-panel">
+                  <div class="core-agenda-barra">
+                    <div class="fic-filtro" role="tablist" aria-label="Estado">
+                      <button type="button" [class.activa]="filtroEstadoAgenda === 'activos'" (click)="cambiarFiltroAgenda('activos')">
+                        Activos <b>{{totalActivos}}</b>
+                      </button>
+                      <button type="button" [class.activa]="filtroEstadoAgenda === 'finiquitados'" (click)="cambiarFiltroAgenda('finiquitados')">
+                        Finiquitados <b>{{totalFiniquitados}}</b>
+                      </button>
+                      <button type="button" class="fic-filtro-pend" *ngIf="totalPendientes" [class.activa]="filtroEstadoAgenda === 'pendientes'" (click)="cambiarFiltroAgenda('pendientes')">
+                        <i class="fa fa-exclamation-circle" aria-hidden="true"></i> Contrato vencido <b>{{totalPendientes}}</b>
+                      </button>
+                      <button type="button" [class.activa]="filtroEstadoAgenda === 'todos'" (click)="cambiarFiltroAgenda('todos')">
+                        Todos <b>{{agenda.length}}</b>
+                      </button>
+                    </div>
+                    <div class="core-buscador">
+                      <i class="fa fa-search" aria-hidden="true"></i>
+                      <input type="text" placeholder="Buscar por nombre, RUT, cargo o contrato" [(ngModel)]="busquedaAgenda" (ngModelChange)="recalcularAgenda()" name="busquedaAgenda">
+                    </div>
+                    <span class="core-ok" *ngIf="mensajeAgenda"><i class="fa fa-check" aria-hidden="true"></i> {{mensajeAgenda}}</span>
+                    <span class="core-agenda-cuenta">{{filasAgenda.length}} trabajador{{filasAgenda.length === 1 ? '' : 'es'}}</span>
+                    <button type="button" class="core-boton-principal" *ngIf="!fichaAbierta" (click)="nuevoTrabajador()">
+                      <i class="fa fa-user-plus" aria-hidden="true"></i> Nuevo trabajador
+                    </button>
+                  </div>
+
+                  <div class="ehh-mensaje" *ngIf="cargandoAgenda"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando agenda...</div>
+                  <div class="ehh-mensaje" *ngIf="!cargandoAgenda && errorAgenda" role="alert">
+                    No se pudo cargar la agenda (revisa que 'trabajadoresCore' esté en las reglas de Firestore).
+                    <button type="button" (click)="cargarAgenda()">Reintentar</button>
+                  </div>
+                  <div class="core-vacio" *ngIf="!cargandoAgenda && !errorAgenda && !agenda.length">
+                    <i class="fa fa-address-book-o" aria-hidden="true"></i>
+                    <strong>La agenda está vacía</strong>
+                    <p>Agrega trabajadores con "Nuevo trabajador". También se agregan solos cuando escribes uno nuevo en el control de asistencia.</p>
+                  </div>
+
+                  <div class="core-tabla-scroll" *ngIf="!cargandoAgenda && !errorAgenda && agenda.length">
+                    <table class="core-tabla fic-tabla">
+                      <thead>
+                        <tr>
+                          <th class="core-col-num">N°</th>
+                          <th>Nombre</th>
+                          <th>RUT</th>
+                          <th>Cargo</th>
+                          <th>Contrato</th>
+                          <th>Inicio</th>
+                          <th>Término</th>
+                          <th>Previsión</th>
+                          <th>Estado</th>
+                          <th>Subproyectos · {{nombreMes}}</th>
+                          <th class="core-col-acciones"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let r of filasAgenda; let n = index; trackBy: trackFila" class="fic-fila"
+                            [class.core-editando]="formulario.id === r.t.id" [class.fic-fila-fin]="r.finiquitado"
+                            (click)="abrirDetalle(r.t)" title="Ver ficha y documentos">
+                          <td class="core-col-num">{{n + 1}}</td>
+                          <td>
+                            <div class="fic-persona">
+                              <span class="fic-avatar">
+                                <img *ngIf="r.foto" [src]="r.foto" alt="">
+                                <ng-container *ngIf="!r.foto">{{r.iniciales}}</ng-container>
+                              </span>
+                              <div>
+                                <span class="core-negrita">{{r.t.nombre}} {{r.t.apellido}}</span>
+                                <small class="fic-sub" *ngIf="r.f.celular || r.f.email">{{r.f.celular}}{{r.f.celular && r.f.email ? ' · ' : ''}}{{r.f.email}}</small>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="core-rut">{{r.t.rut || '—'}}</td>
+                          <td>{{r.t.cargo || '—'}}</td>
+                          <td>{{r.f.tipoContrato || '—'}}</td>
+                          <td class="fic-nowrap">{{r.inicio || '—'}}</td>
+                          <td class="fic-nowrap">
+                            {{r.termino || (terminoOpcional(r.f.tipoContrato) ? 'Sin término' : '—')}}
+                            <small class="fic-vence fic-vencido-txt" *ngIf="r.vencido">
+                              venció hace {{0 - r.diasVence}} {{r.diasVence === -1 ? 'día' : 'días'}}
+                            </small>
+                            <small class="fic-vence" *ngIf="r.diasVence !== null && r.diasVence >= 0 && r.diasVence <= 30">
+                              {{r.diasVence === 0 ? 'vence hoy' : 'vence en ' + r.diasVence + (r.diasVence === 1 ? ' día' : ' días')}}
+                            </small>
+                          </td>
+                          <td>
+                            {{r.f.afp || '—'}}<ng-container *ngIf="r.f.salud"> · {{r.f.salud}}</ng-container>
+                            <span class="fic-jub" *ngIf="r.f.jubilado">Jubilado</span>
+                          </td>
+                          <td class="fic-nowrap">
+                            <span class="fic-chip" [class.fic-chip-fin]="r.finiquitado" [class.fic-chip-vencido]="r.vencido">
+                              {{r.finiquitado ? 'Finiquitado' : (r.vencido ? 'Contrato vencido' : 'Activo')}}
+                            </span>
+                            <small class="fic-sub" *ngIf="r.finiquitado && r.finiquito">{{r.finiquito}}</small>
+                            <button type="button" class="fic-pendiente" *ngIf="r.pendiente" (click)="$event.stopPropagation(); finiquitar(r.t)"
+                                    [title]="r.vencido ? 'Subir finiquito y causal' : 'Falta el documento o la razón del finiquito'">
+                              <i class="fa fa-upload" aria-hidden="true"></i> {{r.vencido ? 'Subir finiquito' : 'Completar finiquito'}}
+                            </button>
+                            <a class="fic-doc" *ngIf="r.finiquitado && r.f.adjuntoFiniquito?.url" (click)="$event.stopPropagation()" [href]="r.f.adjuntoFiniquito.url"
+                               target="_blank" rel="noopener" [title]="(r.f.motivoFiniquito || '') + (r.f.detalleFiniquito ? ' · ' + r.f.detalleFiniquito : '')">
+                              <i class="fa fa-paperclip" aria-hidden="true"></i> Finiquito
+                            </a>
+                          </td>
+                          <td>
+                            <span class="core-chip" *ngFor="let s of r.sps">{{s}}</span>
+                            <span class="core-sin" *ngIf="!r.sps.length">Sin asignar</span>
+                          </td>
+                          <td class="core-col-acciones fic-nowrap" (click)="$event.stopPropagation()">
+                            <button type="button" class="core-icono" title="Editar ficha" (click)="editarTrabajador(r.t)"><i class="fa fa-pencil" aria-hidden="true"></i></button>
+                            <button type="button" class="core-icono fic-icono-fin" *ngIf="!r.finiquitado" title="Finiquitar" (click)="finiquitar(r.t)"><i class="fa fa-user-times" aria-hidden="true"></i></button>
+                            <button type="button" class="core-icono fic-icono-act" *ngIf="r.finiquitado" title="Volver a activo" (click)="reactivar(r.t)"><i class="fa fa-undo" aria-hidden="true"></i></button>
+                            <button type="button" class="core-icono core-icono-peligro" title="Eliminar de la agenda" (click)="borrarTrabajador(r.t)"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
+                          </td>
+                        </tr>
+                        <tr *ngIf="!filasAgenda.length">
+                          <td colspan="11" class="core-sin-resultados">
+                            {{busquedaAgenda ? 'Nadie coincide con "' + busquedaAgenda + '".' : (filtroEstadoAgenda === 'finiquitados' ? 'No hay trabajadores finiquitados.' : (filtroEstadoAgenda === 'pendientes' ? 'No hay contratos vencidos.' : 'No hay trabajadores activos.'))}}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <!-- ===================== Popup del trabajador ===================== -->
+                <div class="tp-fondo" *ngIf="detalleT" (mousedown)="clickFondoDetalle($event)">
+                  <div class="tp-modal" role="dialog" aria-modal="true" aria-labelledby="tp-titulo">
+
+                    <header class="tp-cab" [class.tp-cab-fin]="detalleF?.estado === 'finiquitado'">
+                      <div class="tp-foto">
+                        <img *ngIf="fotoDe(detalleT)" [src]="fotoDe(detalleT)" alt="Foto de {{detalleT.nombre}}">
+                        <span *ngIf="!fotoDe(detalleT)">{{inicialesDe(detalleT)}}</span>
+                        <label class="tp-foto-btn" *ngIf="!soloLectura" [class.ocupado]="subiendoDetalle === 'foto'"
+                               [title]="fotoDe(detalleT) ? 'Cambiar foto' : 'Subir foto'">
+                          <i class="fa" [ngClass]="subiendoDetalle === 'foto' ? 'fa-spinner fa-spin' : 'fa-camera'" aria-hidden="true"></i>
+                          <input type="file" accept="image/*" (change)="subirFoto($event.target)" [disabled]="!!subiendoDetalle">
+                        </label>
+                      </div>
+                      <div class="tp-cab-texto">
+                        <span class="tp-kicker">Ficha del trabajador</span>
+                        <h5 id="tp-titulo">{{detalleT.nombre}} {{detalleT.apellido}}</h5>
+                        <p>
+                          <span>{{detalleT.rut || 'Sin RUT'}}</span>
+                          <span *ngIf="detalleT.cargo">{{detalleT.cargo}}</span>
+                          <span class="tp-estado" [class.tp-estado-fin]="detalleF?.estado === 'finiquitado'">
+                            {{detalleF?.estado === 'finiquitado' ? 'Finiquitado' : 'Activo'}}
+                          </span>
+                        </p>
+                      </div>
+                      <button type="button" class="tp-cerrar" (click)="cerrarDetalle()" [disabled]="!!subiendoDetalle" aria-label="Cerrar">
+                        <i class="fa fa-times" aria-hidden="true"></i>
+                      </button>
+                    </header>
+
+                    <div class="tp-tabs" role="tablist">
+                      <button type="button" role="tab" [class.activa]="detalleTab === 'datos'" (click)="detalleTab = 'datos'">
+                        <i class="fa fa-id-card-o" aria-hidden="true"></i> Información
+                      </button>
+                      <button type="button" role="tab" [class.activa]="detalleTab === 'carpetas'" (click)="detalleTab = 'carpetas'">
+                        <i class="fa fa-folder-open-o" aria-hidden="true"></i> Carpetas y documentos
+                      </button>
+                    </div>
+
+                    <div class="tp-cuerpo">
+                      <div class="tp-error" *ngIf="errorDetalle" role="alert"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{errorDetalle}}</div>
+                      <div class="tp-subiendo" *ngIf="subiendoDetalle === 'foto'">Subiendo foto... {{progresoDetalle}}%</div>
+
+                      <!-- ===== Información ===== -->
+                      <ng-container *ngIf="detalleTab === 'datos' && detalleF">
+                        <h6 class="tp-sec">Datos personales</h6>
+                        <dl class="tp-datos">
+                          <div><dt>Nombres</dt><dd>{{detalleT.nombre || '—'}}</dd></div>
+                          <div><dt>Apellido paterno</dt><dd>{{detalleF.paterno || '—'}}</dd></div>
+                          <div><dt>Apellido materno</dt><dd>{{detalleF.materno || '—'}}</dd></div>
+                          <div><dt>RUT</dt><dd>{{detalleT.rut || '—'}}</dd></div>
+                          <div><dt>Fecha de nacimiento</dt><dd>{{fechaCorta(detalleF.fechaNacimiento) || '—'}}<ng-container *ngIf="edad(detalleF.fechaNacimiento) !== null"> ({{edad(detalleF.fechaNacimiento)}} años)</ng-container></dd></div>
+                          <div><dt>Género</dt><dd>{{detalleF.genero || '—'}}</dd></div>
+                          <div><dt>Nacionalidad</dt><dd>{{detalleF.nacionalidad || '—'}}</dd></div>
+                          <div><dt>Estado civil</dt><dd>{{detalleF.estadoCivil || '—'}}</dd></div>
+                          <div class="tp-ancho"><dt>Dirección</dt><dd>{{detalleF.direccion || '—'}}<ng-container *ngIf="detalleF.comuna">, {{detalleF.comuna}}</ng-container></dd></div>
+                          <div><dt>Teléfono</dt><dd>{{detalleF.telefono || '—'}}</dd></div>
+                          <div><dt>Celular</dt><dd>{{detalleF.celular || '—'}}</dd></div>
+                          <div class="tp-ancho"><dt>E-mail</dt><dd>{{detalleF.email || '—'}}</dd></div>
+                        </dl>
+
+                        <h6 class="tp-sec tp-sec-prev">Previsión</h6>
+                        <dl class="tp-datos">
+                          <div><dt>AFP</dt><dd>{{detalleF.afp || '—'}}</dd></div>
+                          <div><dt>Salud</dt><dd>{{detalleF.salud || '—'}}</dd></div>
+                          <div><dt>Jubilado(a)</dt><dd>{{detalleF.jubilado ? 'Sí' : 'No'}}</dd></div>
+                        </dl>
+
+                        <h6 class="tp-sec tp-sec-contrato">Contrato</h6>
+                        <dl class="tp-datos">
+                          <div><dt>Tipo de contrato</dt><dd>{{detalleF.tipoContrato || '—'}}</dd></div>
+                          <div><dt>Cargo</dt><dd>{{detalleT.cargo || '—'}}</dd></div>
+                          <div><dt>Fecha de inicio</dt><dd>{{fechaCorta(detalleF.fechaInicio) || '—'}}</dd></div>
+                          <div><dt>Fecha de término</dt><dd>{{fechaCorta(detalleF.fechaTermino) || (terminoOpcional(detalleF.tipoContrato) ? 'Sin término' : '—')}}</dd></div>
+                          <div><dt>Renta</dt><dd>{{formatearPesos(detalleF.renta)}}</dd></div>
+                          <div><dt>Colación</dt><dd>{{formatearPesos(detalleF.colacion)}}</dd></div>
+                          <div><dt>Movilización</dt><dd>{{formatearPesos(detalleF.movilizacion)}}</dd></div>
+                          <div><dt>Subproyectos · {{nombreMes}}</dt><dd>{{subProyectosDe(detalleT).join(', ') || 'Sin asignar'}}</dd></div>
+                        </dl>
+
+                        <ng-container *ngIf="detalleF.estado === 'finiquitado'">
+                          <h6 class="tp-sec tp-sec-fin">Finiquito</h6>
+                          <dl class="tp-datos">
+                            <div><dt>Fecha de finiquito</dt><dd>{{fechaCorta(detalleF.fechaFiniquito) || '—'}}</dd></div>
+                            <div class="tp-ancho"><dt>Causal</dt><dd>{{detalleF.motivoFiniquito || '—'}}</dd></div>
+                            <div class="tp-completo"><dt>Razón</dt><dd>{{detalleF.detalleFiniquito || '—'}}</dd></div>
+                          </dl>
+                        </ng-container>
+                      </ng-container>
+
+                      <!-- ===== Carpetas ===== -->
+                      <div class="tp-carpetas" *ngIf="detalleTab === 'carpetas'">
+                        <ul class="tp-lista-carpetas">
+                          <li *ngFor="let c of carpetasTrabajador">
+                            <button type="button" [class.activa]="carpetaSel === c.id" (click)="carpetaSel = c.id; errorDetalle = ''">
+                              <i class="fa" [ngClass]="carpetaSel === c.id ? 'fa-folder-open' : 'fa-folder'" aria-hidden="true"></i>
+                              <span>{{c.t}}</span>
+                              <b *ngIf="cantidadDocs(c.id)">{{cantidadDocs(c.id)}}</b>
+                            </button>
+                          </li>
+                        </ul>
+
+                        <div class="tp-archivos">
+                          <div class="tp-archivos-cab">
+                            <strong><i class="fa fa-folder-open" aria-hidden="true"></i> {{nombreCarpetaSel}}</strong>
+                            <span>{{cantidadDocs(carpetaSel)}} archivo{{cantidadDocs(carpetaSel) === 1 ? '' : 's'}}</span>
+                          </div>
+
+                          <ul class="tp-docs" *ngIf="cantidadDocs(carpetaSel)">
+                            <!-- el finiquito subido en la ficha aparece en 9.- Finiquitos -->
+                            <li *ngIf="carpetaSel === 'finiquitos' && detalleF?.adjuntoFiniquito?.url" class="tp-doc-fin">
+                              <i class="fa" [ngClass]="iconoArchivo(detalleF.adjuntoFiniquito.nombre)" aria-hidden="true"></i>
+                              <div>
+                                <a [href]="detalleF.adjuntoFiniquito.url" target="_blank" rel="noopener">{{detalleF.adjuntoFiniquito.nombre}}</a>
+                                <small>Finiquito de la ficha · {{fechaHoraTexto(detalleF.adjuntoFiniquito.fechaSubida)}} · {{tamanoTexto(detalleF.adjuntoFiniquito.tamano)}}</small>
+                              </div>
+                            </li>
+                            <li *ngFor="let d of docsDe(carpetaSel); trackBy: trackDoc">
+                              <i class="fa" [ngClass]="iconoArchivo(d.nombre)" aria-hidden="true"></i>
+                              <div>
+                                <a [href]="d.url" target="_blank" rel="noopener" [title]="d.nombre">{{d.nombre}}</a>
+                                <small>{{fechaHoraTexto(d.fechaSubida)}}<ng-container *ngIf="d.subidoPor"> · {{d.subidoPor}}</ng-container> · {{tamanoTexto(d.tamano)}}</small>
+                              </div>
+                              <button type="button" class="core-icono core-icono-peligro" *ngIf="!soloLectura" title="Eliminar" (click)="eliminarDocumento(d)">
+                                <i class="fa fa-trash-o" aria-hidden="true"></i>
+                              </button>
+                            </li>
+                          </ul>
+                          <div class="tp-vacio" *ngIf="!cantidadDocs(carpetaSel) && subiendoDetalle !== carpetaSel">
+                            <i class="fa fa-folder-o" aria-hidden="true"></i> Esta carpeta está vacía.
+                          </div>
+
+                          <div class="tp-progreso" *ngIf="subiendoDetalle === carpetaSel">
+                            <span>Subiendo... {{progresoDetalle}}%</span>
+                            <div><i [style.width.%]="progresoDetalle"></i></div>
+                          </div>
+
+                          <label class="tp-subir" *ngIf="!soloLectura" [class.ocupado]="!!subiendoDetalle">
+                            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+                            <span>Subir archivos a {{nombreCarpetaSel}}</span>
+                            <small>Cualquier tipo · hasta 50 MB cada uno</small>
+                            <input type="file" multiple (change)="subirDocumentos($event.target)" [disabled]="!!subiendoDetalle">
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <footer class="tp-pie" *ngIf="!soloLectura">
+                      <button type="button" class="core-boton fic-icono-fin" *ngIf="detalleF?.estado !== 'finiquitado'" (click)="finiquitarDesdeDetalle()">
+                        <i class="fa fa-user-times" aria-hidden="true"></i> Finiquitar
+                      </button>
+                      <span class="tp-espacio"></span>
+                      <button type="button" class="core-boton" (click)="cerrarDetalle()" [disabled]="!!subiendoDetalle">Cerrar</button>
+                      <button type="button" class="core-boton-principal" (click)="editarDesdeDetalle()" [disabled]="!!subiendoDetalle">
+                        <i class="fa fa-pencil" aria-hidden="true"></i> Editar ficha
+                      </button>
+                    </footer>
+                  </div>
+                </div>
+
+              </div>
+
+            </ng-container>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>

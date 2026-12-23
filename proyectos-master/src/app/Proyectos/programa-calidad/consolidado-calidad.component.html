@@ -1,0 +1,376 @@
+<section class="cc">
+  <div class="cc-mensaje" *ngIf="cargando"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando programas de calidad...</div>
+  <div class="cc-mensaje" *ngIf="errorCarga" role="alert">
+    No se pudieron cargar los programas de calidad.
+    <button type="button" class="cc-boton" (click)="cargar()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!cargando && !errorCarga">
+
+    <!-- Filtros -->
+    <div class="cc-barra">
+      <div class="cc-izq">
+        <div class="cc-vista" role="tablist" aria-label="Vista del consolidado de calidad">
+          <button type="button" role="tab" [class.activa]="vista === 'anio'" [attr.aria-selected]="vista === 'anio'" (click)="cambiarVista('anio')">
+            <i class="fa fa-calendar" aria-hidden="true"></i> Año completo
+          </button>
+          <button type="button" role="tab" [class.activa]="vista === 'mes'" [attr.aria-selected]="vista === 'mes'" (click)="cambiarVista('mes')">
+            <i class="fa fa-calendar-o" aria-hidden="true"></i> Por mes
+          </button>
+        </div>
+        <div class="cc-texto">
+          Mostrando <b>{{nombreObraFiltro}}</b> · <b>{{vista === 'mes' ? nombreMesActual : 'año ' + anio}}</b>
+        </div>
+      </div>
+      <div class="cc-campos">
+        <label for="cc-anio">Año</label>
+        <select id="cc-anio" [(ngModel)]="anio" (ngModelChange)="recalcular()">
+          <option *ngFor="let a of anios" [ngValue]="a">{{a}}</option>
+        </select>
+        <label for="cc-obra">Obra</label>
+        <select id="cc-obra" class="cc-obra" [(ngModel)]="obra" (ngModelChange)="recalcular()">
+          <option value="todos">Todas las obras</option>
+          <option *ngFor="let o of obras" [value]="o.id">{{o.nombre}}</option>
+        </select>
+        <button type="button" class="cc-limpiar" *ngIf="obra !== 'todos'" (click)="quitarFiltroObra()" title="Ver todas las obras">
+          <i class="fa fa-times" aria-hidden="true"></i> Quitar filtro
+        </button>
+        <label class="cc-check" title="Cuenta solo los programas que ya validó un Director de Proyecto o Sub-gerente">
+          <input type="checkbox" [(ngModel)]="soloValidados" (ngModelChange)="recalcular()"> Solo validados
+        </label>
+      </div>
+    </div>
+
+    <!-- Meses (vista por mes) -->
+    <div class="cc-meses" *ngIf="vista === 'mes'">
+      <button type="button" class="cc-flecha" (click)="moverMes(-1)" [disabled]="mes <= 1" title="Mes anterior">
+        <i class="fa fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" *ngFor="let m of mesesLista" class="cc-mes"
+              [class.activo]="m.numero === mes" [class.con-dato]="mesesConDato[m.numero]" [class.actual]="esMesActual(m.numero)"
+              [title]="m.nombre + (mesesConDato[m.numero] ? '' : ' (sin programas)')" (click)="verMes(m.numero)">
+        {{m.corto}}
+        <i class="cc-punto" *ngIf="mesesConDato[m.numero]" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="cc-flecha" (click)="moverMes(1)" [disabled]="mes >= 12" title="Mes siguiente">
+        <i class="fa fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <!-- Tarjetas -->
+    <div class="cc-tarjetas">
+      <div class="cc-kpi cc-kpi-principal" [ngClass]="'kpi-' + kpi.claseReal">
+        <span class="cc-kpi-icono"><i class="fa fa-check-circle" aria-hidden="true"></i></span>
+        <div>
+          <span>Cumplimiento</span>
+          <strong>{{kpi.pctReal === null ? '—' : kpi.pctReal + '%'}}</strong>
+          <small>{{kpi.programadas ? kpi.cumplidas + ' de ' + kpi.programadas + ' programadas' : 'aún sin días programados'}}</small>
+        </div>
+      </div>
+      <div class="cc-kpi cc-kpi-programas">
+        <span class="cc-kpi-icono cc-azul"><i class="fa fa-building-o" aria-hidden="true"></i></span>
+        <div class="cc-kpi-cuerpo">
+          <span>Programas</span>
+          <strong>{{kpi.programas}} <em>{{kpi.obras}} {{kpi.obras === 1 ? 'obra' : 'obras'}}</em></strong>
+          <div class="cc-barra-estados" *ngIf="kpi.programas"
+               [title]="kpi.borrador + ' en programación · ' + kpi.pendiente + ' por validar · ' + kpi.validado + ' validados'">
+            <i class="est-validado" [style.width.%]="barraEstados.validado"></i>
+            <i class="est-pendiente" [style.width.%]="barraEstados.pendiente"></i>
+            <i class="est-borrador" [style.width.%]="barraEstados.borrador"></i>
+          </div>
+          <small>
+            <ng-container *ngIf="kpi.validado">{{kpi.validado}} validado{{kpi.validado === 1 ? '' : 's'}}</ng-container>
+            <ng-container *ngIf="kpi.validado && (kpi.pendiente || kpi.borrador)"> · </ng-container>
+            <ng-container *ngIf="kpi.pendiente">{{kpi.pendiente}} por validar</ng-container>
+            <ng-container *ngIf="kpi.pendiente && kpi.borrador"> · </ng-container>
+            <ng-container *ngIf="kpi.borrador">{{kpi.borrador}} en programación</ng-container>
+            <ng-container *ngIf="!kpi.programas">sin programas</ng-container>
+          </small>
+        </div>
+      </div>
+      <div class="cc-kpi">
+        <span class="cc-kpi-icono cc-gris"><i class="fa fa-calendar-check-o" aria-hidden="true"></i></span>
+        <div>
+          <span>Avance programado</span>
+          <strong>{{kpi.pctProgramado === null ? '—' : kpi.pctProgramado + '%'}}</strong>
+          <small>de lo programado ya debía hacerse</small>
+        </div>
+      </div>
+      <div class="cc-kpi">
+        <span class="cc-kpi-icono cc-naranjo"><i class="fa fa-hourglass-half" aria-hidden="true"></i></span>
+        <div>
+          <span>Atrasadas</span>
+          <strong>{{kpi.atrasadas}}</strong>
+          <small>programadas ya pasadas, sin marcar</small>
+        </div>
+      </div>
+      <div class="cc-kpi">
+        <span class="cc-kpi-icono cc-rojo"><i class="fa fa-times-circle" aria-hidden="true"></i></span>
+        <div>
+          <span>No realizadas</span>
+          <strong>{{kpi.noRealizadas}}</strong>
+          <small>{{kpi.programadas ? pctTexto(kpi.noRealizadas, kpi.programadas) + ' de incumplimiento' : 'sin días programados'}}</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Programas por validar -->
+    <div class="cc-aviso" *ngIf="porValidar.length">
+      <i class="fa fa-clock-o" aria-hidden="true"></i>
+      <b>{{porValidar.length}} {{porValidar.length === 1 ? 'programa espera' : 'programas esperan'}} validación:</b>
+      <span class="cc-chip-validar" *ngFor="let v of porValidar" [title]="v.programadoPor ? 'Programado por ' + v.programadoPor : ''">
+        {{v.nombre}} · {{v.mes}}
+      </span>
+    </div>
+
+    <div class="cc-vacio" *ngIf="!kpi.programas && vista === 'anio'">
+      <i class="fa fa-calendar-times-o" aria-hidden="true"></i>
+      No hay programas de calidad {{soloValidados ? 'validados ' : ''}}en {{anio}}.
+    </div>
+
+    <!-- ======================= AÑO COMPLETO ======================= -->
+    <ng-container *ngIf="vista === 'anio' && kpi.programas">
+      <div class="cc-info" *ngIf="!hayGrafico">
+        <span class="cc-info-icono"><i class="fa fa-calendar-o" aria-hidden="true"></i></span>
+        <div>
+          <strong>{{kpi.programas === 1 ? 'El programa creado aún no tiene' : 'Los ' + kpi.programas + ' programas creados aún no tienen'}} días marcados</strong>
+          <span>Cuando cada obra marque los días en su <b>Programa Calidad</b> y lo valide, aquí aparecen el cumplimiento por mes y por gestión.</span>
+        </div>
+      </div>
+
+      <div class="cc-grilla" *ngIf="hayGrafico">
+        <!-- Cumplimiento por mes -->
+        <section class="cc-panel">
+          <div class="cc-cab">
+            <h6><i class="fa fa-bar-chart" aria-hidden="true"></i> Cumplimiento por mes <small class="cc-tip">clic en un mes para verlo en detalle</small></h6>
+            <div class="cc-leyenda">
+              <span><i [style.background]="colores.cumplida"></i> Cumplidas</span>
+              <span><i [style.background]="colores.nr"></i> No realizadas</span>
+              <span><i [style.background]="colores.atrasada"></i> Atrasadas</span>
+              <span><i [style.background]="colores.pendiente"></i> Por venir</span>
+            </div>
+          </div>
+          <div class="cc-vacio-chico" *ngIf="!hayGrafico">Sin días programados en {{anio}}.</div>
+          <div class="cc-columnas" *ngIf="hayGrafico">
+            <div class="cc-col" *ngFor="let c of graficoMeses" [class.cc-actual]="esMesActual(c.mes)" (click)="verMes(c.mes)" [title]="c.titulo">
+              <div class="cc-area">
+                <b *ngIf="c.texto">{{c.texto}}</b>
+                <div class="cc-pila" [style.height.%]="c.alto">
+                  <i *ngFor="let p of c.partes" [style.height.%]="p.pct" [style.background]="p.color"></i>
+                </div>
+              </div>
+              <span>{{c.corto}}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Por gestión -->
+        <section class="cc-panel">
+          <div class="cc-cab">
+            <h6><i class="fa fa-list-ul" aria-hidden="true"></i> Cumplimiento por gestión · {{anio}}</h6>
+          </div>
+          <div class="cc-vacio-chico" *ngIf="!porGestion.length">Sin gestiones con días programados.</div>
+          <div class="cc-gestiones" *ngIf="porGestion.length">
+            <div class="cc-gestion" *ngFor="let g of porGestion"
+                 [title]="g.titulo + ': ' + g.conteo.cumplidas + ' de ' + g.conteo.programadas + ' cumplidas'">
+              <span class="cc-gestion-nombre">{{g.titulo}}</span>
+              <div class="cc-hpista"><i [ngClass]="'bg-' + g.clase" [style.width.%]="g.pct || 0"></i></div>
+              <b [ngClass]="'txt-' + g.clase">{{g.pct === null ? '-' : g.pct + '%'}}</b>
+              <small>{{g.conteo.cumplidas}}/{{g.conteo.programadas}}</small>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Matriz obra x mes -->
+      <section class="cc-panel cc-panel-tabla">
+        <div class="cc-cab">
+          <h6><i class="fa fa-th" aria-hidden="true"></i> % de cumplimiento por obra y mes · {{anio}}
+            <small class="cc-tip">clic en una celda para ver el mes</small></h6>
+          <div class="cc-leyenda">
+            <span><i class="bg-pct-ok"></i> ≥ 90%</span>
+            <span><i class="bg-pct-medio"></i> 75–89%</span>
+            <span><i class="bg-pct-bajo"></i> &lt; 75%</span>
+            <span><i class="fa fa-clock-o" aria-hidden="true"></i> Por validar</span>
+            <span><i class="fa fa-pencil" aria-hidden="true"></i> En programación</span>
+          </div>
+        </div>
+        <div class="cc-tabla-scroll">
+          <table class="cc-matriz">
+            <colgroup>
+              <col class="cc-cg-obra">
+              <col *ngFor="let m of mesesLista">
+              <col class="cc-cg-total">
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="cc-col-obra">Obra</th>
+                <th *ngFor="let m of mesesLista" [class.cc-actual]="esMesActual(m.numero)">{{m.corto}}</th>
+                <th class="cc-col-total">Año</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let fila of matriz; trackBy: trackId">
+                <th scope="row" class="cc-col-obra" [title]="fila.nombre">{{fila.nombre}}</th>
+                <td *ngFor="let c of fila.celdas" [title]="c.titulo" [class.cc-actual]="esMesActual(c.mes)">
+                  <button type="button" class="cc-celda" *ngIf="c.hay" [ngClass]="c.clase" [class.cc-celda-sin-dias]="c.sinDias" (click)="verMes(c.mes)">
+                    <i class="fa" *ngIf="c.estado !== 'validado'" [ngClass]="iconoFase(c.estado)" aria-hidden="true"></i>
+                    {{c.texto}}
+                  </button>
+                  <span class="cc-celda-vacia" *ngIf="!c.hay"></span>
+                </td>
+                <td class="cc-col-total">
+                  <b [ngClass]="'txt-' + fila.clase">{{fila.pct === null ? '—' : fila.pct + '%'}}</b>
+                  <small>{{fila.conteo.programadas ? fila.conteo.cumplidas + ' de ' + fila.conteo.programadas : 'sin días'}}</small>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" class="cc-col-obra">Total</th>
+                <td *ngFor="let c of matrizTotales" [title]="c.titulo" [class.cc-actual]="esMesActual(c.mes)">
+                  <b *ngIf="c.hay" [ngClass]="'txt-' + c.clase">{{c.texto}}</b>
+                </td>
+                <td class="cc-col-total">
+                  <b [ngClass]="'txt-' + matrizTotal.clase">{{matrizTotal.texto === '-' ? '—' : matrizTotal.texto}}</b>
+                  <small>{{matrizTotal.programadas ? matrizTotal.cumplidas + ' de ' + matrizTotal.programadas : 'sin días'}}</small>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </ng-container>
+
+    <!-- ======================= POR MES ======================= -->
+    <ng-container *ngIf="vista === 'mes'">
+      <div class="cc-vacio" *ngIf="!filasMes.length">
+        <i class="fa fa-calendar-times-o" aria-hidden="true"></i>
+        No hay programas de calidad {{soloValidados ? 'validados ' : ''}}en {{nombreMesActual}}. Elige otro mes (los que tienen programas llevan un punto verde).
+      </div>
+
+      <ng-container *ngIf="filasMes.length">
+        <section class="cc-panel cc-panel-tabla">
+          <div class="cc-cab">
+            <h6><i class="fa fa-building-o" aria-hidden="true"></i> Cumplimiento por obra · {{nombreMesActual}}</h6>
+            <span class="cc-total">{{filasMes.length}} {{filasMes.length === 1 ? 'obra' : 'obras'}}</span>
+          </div>
+          <div class="cc-tabla-scroll">
+            <table class="cc-tabla-mes">
+              <thead>
+                <tr>
+                  <th>Obra</th>
+                  <th>Estado</th>
+                  <th class="cc-num">Programadas</th>
+                  <th class="cc-num">Cumplidas</th>
+                  <th class="cc-num">No realizadas</th>
+                  <th class="cc-num">Atrasadas</th>
+                  <th class="cc-col-avance">Avance real / programado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <ng-container *ngFor="let f of filasMes; trackBy: trackId">
+                  <tr class="cc-fila" [class.abierta]="filaAbierta === f.id" (click)="toggleFila(f.id)">
+                    <td class="cc-obra-nombre" [title]="f.nombre">{{f.nombre}}</td>
+                    <td>
+                      <span class="cc-estado" [ngClass]="'est-' + f.programa.estado">
+                        <i class="fa" [ngClass]="iconoFase(f.programa.estado)" aria-hidden="true"></i> {{textoFase(f.programa.estado)}}
+                      </span>
+                    </td>
+                    <td class="cc-num">{{f.programa.conteo.programadas}}</td>
+                    <td class="cc-num">{{f.programa.conteo.cumplidas}}</td>
+                    <td class="cc-num" [class.txt-pct-bajo]="f.programa.conteo.noRealizadas">{{f.programa.conteo.noRealizadas}}</td>
+                    <td class="cc-num" [class.cc-atraso]="f.programa.conteo.atrasadas">{{f.programa.conteo.atrasadas}}</td>
+                    <td class="cc-col-avance">
+                      <div class="cc-avance">
+                        <div class="cc-hpista cc-hpista-doble" [title]="'Avance programado: ' + (f.pctProgramado === null ? '-' : f.pctProgramado + '%')">
+                          <i class="cc-marca-prog" [style.left.%]="f.pctProgramado || 0" *ngIf="f.pctProgramado !== null"></i>
+                          <i [ngClass]="'bg-' + f.clase" [style.width.%]="f.pct || 0"></i>
+                        </div>
+                        <b [ngClass]="'txt-' + f.clase">{{f.pct === null ? '-' : f.pct + '%'}}</b>
+                        <small>/ {{f.pctProgramado === null ? '-' : f.pctProgramado + '%'}}</small>
+                      </div>
+                    </td>
+                    <td class="cc-accion">
+                      <button type="button" (click)="$event.stopPropagation(); toggleFila(f.id)" [attr.aria-expanded]="filaAbierta === f.id">
+                        {{filaAbierta === f.id ? 'Ocultar' : 'Ver'}}
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="cc-detalle" *ngIf="filaAbierta === f.id">
+                    <td colspan="8">
+                      <div class="cc-detalle-meta">
+                        <span *ngIf="f.programa.programadoPor">
+                          <i class="fa fa-pencil" aria-hidden="true"></i> Programado por <b>{{f.programa.programadoPor}}</b>
+                          <ng-container *ngIf="f.programa.fechaProgramado"> el {{f.programa.fechaProgramado | date:'dd/MM/yyyy HH:mm'}}</ng-container>
+                        </span>
+                        <span *ngIf="f.programa.validadoPor">
+                          <i class="fa fa-check" aria-hidden="true"></i> Validado por <b>{{f.programa.validadoPor}}</b>
+                          <ng-container *ngIf="f.programa.fechaValidado"> el {{f.programa.fechaValidado | date:'dd/MM/yyyy HH:mm'}}</ng-container>
+                        </span>
+                      </div>
+                      <table class="cc-tabla-gestiones">
+                        <thead>
+                          <tr>
+                            <th>Gestión</th>
+                            <th class="cc-num">Programadas</th>
+                            <th class="cc-num">Cumplidas</th>
+                            <th class="cc-num">No realizadas</th>
+                            <th class="cc-num">Atrasadas</th>
+                            <th class="cc-num">% Cumplimiento</th>
+                            <th class="cc-num">% Incumplimiento</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr *ngFor="let g of f.programa.gestiones">
+                            <td>{{g.titulo}}</td>
+                            <td class="cc-num">{{g.conteo.programadas}}</td>
+                            <td class="cc-num">{{g.conteo.cumplidas}}</td>
+                            <td class="cc-num">{{g.conteo.noRealizadas}}</td>
+                            <td class="cc-num" [class.cc-atraso]="g.conteo.atrasadas">{{g.conteo.atrasadas}}</td>
+                            <td class="cc-num"><b [ngClass]="'txt-' + g.clase">{{g.pct === null ? 'NA' : g.pct + '%'}}</b></td>
+                            <td class="cc-num">{{g.conteo.programadas ? pctTexto(g.conteo.noRealizadas, g.conteo.programadas) : 'NA'}}</td>
+                          </tr>
+                          <tr *ngIf="!f.programa.gestiones.length">
+                            <td colspan="7" class="cc-vacio-chico">Este programa no tiene gestiones.</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                </ng-container>
+              </tbody>
+            </table>
+          </div>
+          <div class="cc-sin-lista" *ngIf="sinProgramaMes.length">
+            <i class="fa fa-info-circle" aria-hidden="true"></i> Sin programa en {{nombreMesActual}}:
+            <span *ngFor="let n of sinProgramaMes">{{n}}</span>
+          </div>
+        </section>
+
+        <section class="cc-panel">
+          <div class="cc-cab">
+            <h6><i class="fa fa-list-ul" aria-hidden="true"></i> Cumplimiento por gestión · {{nombreMesActual}}</h6>
+          </div>
+          <div class="cc-vacio-chico" *ngIf="!porGestion.length">Sin gestiones con días programados.</div>
+          <div class="cc-gestiones" *ngIf="porGestion.length">
+            <div class="cc-gestion" *ngFor="let g of porGestion"
+                 [title]="g.titulo + ': ' + g.conteo.cumplidas + ' de ' + g.conteo.programadas + ' cumplidas'">
+              <span class="cc-gestion-nombre">{{g.titulo}}</span>
+              <div class="cc-hpista"><i [ngClass]="'bg-' + g.clase" [style.width.%]="g.pct || 0"></i></div>
+              <b [ngClass]="'txt-' + g.clase">{{g.pct === null ? '-' : g.pct + '%'}}</b>
+              <small>{{g.conteo.cumplidas}}/{{g.conteo.programadas}}</small>
+            </div>
+          </div>
+        </section>
+      </ng-container>
+    </ng-container>
+
+    <ul class="cc-nota">
+      <li><b>¿De dónde sale?</b> De la pestaña <b>Programa Calidad</b> de cada obra (un programa por mes). Aquí solo se mira; se edita en cada obra.</li>
+      <li><b>Cumplimiento:</b> días cumplidos (1) / días programados (P, 1 y NR), igual que en el programa.</li>
+      <li><b>Avance programado:</b> programadas con fecha hasta hoy / total programadas. <b>Atrasadas:</b> días ya pasados que siguen en P en programas validados.</li>
+    </ul>
+  </ng-container>
+</section>

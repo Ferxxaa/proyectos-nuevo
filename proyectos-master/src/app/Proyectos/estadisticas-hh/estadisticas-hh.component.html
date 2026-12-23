@@ -1,0 +1,114 @@
+<section class="ehh" [class.ehh-embebido]="modo === 'mensual'">
+  <div class="ehh-vistas" *ngIf="modo === 'completo'">
+    <button type="button" [class.activa]="vista === 'mensual'" [attr.aria-pressed]="vista === 'mensual'" (click)="vista = 'mensual'">Estadísticas mensuales</button>
+    <button type="button" [class.activa]="vista === 'asistencia'" [attr.aria-pressed]="vista === 'asistencia'" (click)="vista = 'asistencia'">Control de asistencia</button>
+  </div>
+
+  <ng-container *ngIf="vista === 'mensual'">
+  <div class="ehh-encabezado">
+    <div class="ehh-titulo" *ngIf="modo !== 'mensual'">
+      <span class="ehh-icono"><i class="fa fa-clock-o" aria-hidden="true"></i></span>
+      <div>
+        <h5>Estadísticas mensuales de HH</h5>
+        <p>{{nombreSubProyecto}}</p>
+      </div>
+    </div>
+    <div class="ehh-acciones">
+      <span class="ehh-estado" [ngClass]="estadoGuardado" *ngIf="estadoGuardado" role="status">
+        <ng-container *ngIf="estadoGuardado === 'guardando'"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Guardando...</ng-container>
+        <ng-container *ngIf="estadoGuardado === 'guardado'"><i class="fa fa-check" aria-hidden="true"></i> Guardado</ng-container>
+        <ng-container *ngIf="estadoGuardado === 'error'"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> No se pudo guardar</ng-container>
+      </span>
+      <span class="ehh-programas-estado" *ngIf="cargandoProgramas"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Leyendo programas...</span>
+      <span class="ehh-programas-estado error" *ngIf="!cargandoProgramas && errorProgramas">No se pudieron leer los programas</span>
+      <button type="button" class="ehh-actualizar" (click)="actualizarProgramas()" [disabled]="cargando || cargandoProgramas"
+              title="Volver a leer las HH registradas en los Programas SSO y MA">
+        <i class="fa fa-refresh" aria-hidden="true"></i> Actualizar
+      </button>
+      <label for="ehh-anio">Año</label>
+      <select id="ehh-anio" class="ehh-anio" [(ngModel)]="anio" (ngModelChange)="seleccionarAnio()" [disabled]="cargando || errorCarga">
+        <option *ngFor="let opcion of anios" [ngValue]="opcion">{{opcion}}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="ehh-mensaje" *ngIf="cargando"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando estadísticas...</div>
+  <div class="ehh-mensaje" *ngIf="errorCarga">
+    No se pudieron cargar las estadísticas.
+    <button type="button" (click)="cargar()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!cargando && !errorCarga">
+    <div class="ehh-marco">
+      <table class="ehh-tabla">
+        <thead>
+          <tr>
+            <th class="ehh-col-indicador">Indicador</th>
+            <th *ngFor="let mes of meses; trackBy: trackMes" [class.mes-actual]="esMesActual(mes.numero)">
+              <span class="ehh-mes-cab">
+                {{mes.nombre}}
+                <button type="button" class="ehh-limpiar-mes" *ngIf="!soloLectura && mesTieneDatos(mes.numero)"
+                        (click)="limpiarMes(mes.numero)" [title]="'Limpiar ' + mes.nombre + ' (borra lo guardado en la tabla)'">
+                  <i class="fa fa-eraser" aria-hidden="true"></i>
+                </button>
+              </span>
+            </th>
+            <th class="ehh-col-total">Total año</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let indicador of indicadores; trackBy: trackCampo">
+            <tr [class.ehh-fila-programa]="indicador.programa" [class.ehh-fila-detalle]="indicador.detalle">
+              <th scope="row" class="ehh-col-indicador">
+                {{indicador.etiqueta}}
+                <small *ngIf="indicador.programa">{{ indicador.nota || 'Programas SSO/MA' }}</small>
+              </th>
+              <td *ngFor="let mes of meses; trackBy: trackMes" [class.mes-actual]="esMesActual(mes.numero)">
+                <input type="text" inputmode="decimal" autocomplete="off"
+                       [class.ehh-calculado]="esDeAsistencia(mes.numero, indicador.campo)"
+                       [class.ehh-manual-asistencia]="esManualSobreAsistencia(mes.numero, indicador.campo)"
+                       [class.ehh-programa]="esDePrograma(mes.numero, indicador.campo)"
+                       [class.ehh-sin-valor]="getValor(mes.numero, indicador.campo) === null"
+                       [value]="getTextoCelda(mes.numero, indicador.campo)" [disabled]="soloLectura || esCalculado(mes.numero, indicador.campo)"
+                       [title]="getTituloCelda(mes.numero, indicador.campo)"
+                       (change)="guardarCelda(mes.numero, indicador, $event.target)"
+                       [attr.aria-label]="indicador.etiqueta + ' de ' + mes.nombre">
+              </td>
+              <td class="ehh-col-total">{{getTotal(indicador.campo)}}</td>
+            </tr>
+          </ng-container>
+          <tr class="ehh-fila-indice" *ngFor="let indice of indices; trackBy: trackCampo">
+            <th scope="row" class="ehh-col-indicador" [title]="indice.titulo">{{indice.etiqueta}} <small>{{indice.titulo}}</small></th>
+            <td *ngFor="let mes of meses; trackBy: trackMes" [class.mes-actual]="esMesActual(mes.numero)">{{getIndiceMes(mes.numero, indice)}}</td>
+            <td class="ehh-col-total">{{getIndiceAnual(indice)}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ehh-nota">
+      IS = días perdidos × 1.000 / HH. Las HH incluyen jornadas, horas extra y, con asistencia, capacitación.
+      Cada fila suma el Control de asistencia (o lo escrito a mano) y los registros de los Programas SSO y MA;
+      si un día tiene HH trabajadas en SSO y en MA, se toman solo las del SSO. Lo que viene de la asistencia se puede
+      escribir encima, y con <i class="fa fa-eraser" aria-hidden="true"></i> en el mes se limpia lo guardado.
+      Pasa el mouse por una celda para ver el detalle. 
+      <span class="ehh-leyenda"><i class="ehh-ley-asistencia"></i> Control de asistencia</span>
+      <span class="ehh-leyenda"><i class="ehh-ley-programa"></i> Programas SSO/MA</span>
+      <span class="ehh-leyenda"><i class="ehh-ley-mixto"></i> Ambos</span>
+      <span class="ehh-leyenda"><i class="ehh-ley-manual"></i> Escrito a mano sobre la asistencia</span>
+    </p>
+  </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'asistencia'">
+    <div class="ehh-mensaje" *ngIf="cargando"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando...</div>
+    <div class="ehh-mensaje" *ngIf="errorCarga">
+      No se pudieron cargar las estadísticas.
+      <button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+    <app-control-asistencia *ngIf="!cargando && !errorCarga"
+                            [idSubProyecto]="idSubProyecto" [idProyecto]="idProyecto"
+                            [nombreSubProyecto]="nombreSubProyecto" [soloLectura]="soloLectura"
+                            [anios]="anios" [datosHH]="datosPorAnio"
+                            (resumenActualizado)="aplicarAsistencia($event)"></app-control-asistencia>
+  </ng-container>
+</section>
