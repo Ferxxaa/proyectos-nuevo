@@ -303,7 +303,6 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
       return vistos[el.idSubProyecto] = true;
     });
     this.MisProyectosOriginal.forEach((proyecto: any) => {
-      this.fechasLocales(proyecto);
       const proyectoBase = (this.Proyectos || []).find(p => p.idProyecto === proyecto.idProyecto);
       if (proyectoBase && proyectoBase.idProyectoMatriz) {
         const matriz = (this.ProyectosMatriz || []).find(pm => pm.idProyectoMatriz === proyectoBase.idProyectoMatriz);
@@ -312,17 +311,6 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
         }
       }
     });
-  }
-
-  /** La API manda las fechas con "Z" (hora UTC) y en Chile se ven un día antes: se les quita la "Z". */
-  private fechasLocales(registro: any): any {
-    Object.keys(registro || {}).forEach(campo => {
-      const valor = registro[campo];
-      if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(valor)) {
-        registro[campo] = valor.slice(0, -1);
-      }
-    });
-    return registro;
   }
 
   private cargaMisProyectos() {
@@ -798,7 +786,7 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
     const clave = String(idSubProyecto);
     if (!this.cacheDetalles[clave]) {
       this.cacheDetalles[clave] = this._sDetalleSubProyecto.asyncDetalleSubProyectobyidSubProyecto(idSubProyecto)
-        .then((detalle: any) => (detalle || []).map((etapa: any) => this.fechasLocales(etapa)))
+        .then((detalle: any) => detalle || [])
         .catch((error: any) => {
           console.error('No se pudieron cargar las etapas del sub-proyecto ' + clave + ':', error);
           delete this.cacheDetalles[clave];

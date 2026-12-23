@@ -33,7 +33,7 @@ export class sSubProyecto {
     }
 
     getSubProyectobyidProyecto(_idProyecto: number): Observable<any> {
-        return this._http.get(configuracion.url + 'SubProyecto').map((res: Response) => (res.json() || []).filter((x: any) => String(x.idProyecto) === String(_idProyecto)));
+        return this._http.get(configuracion.url + 'SubProyecto/GetSubProyectobyidProyecto/idProyecto=' + _idProyecto).map((res: Response) => res.json());
     }
 
     getSubProyectobyidEstadoProyecto(_idEstadoProyecto: number): Observable<any> {
@@ -49,7 +49,7 @@ export class sSubProyecto {
     }
 
     getSubProyectobyidUsuarioCoordinador(_idUsuarioCoordinador: number): Observable<any> {
-        return this._http.get(configuracion.url + 'SubProyecto').map((res: Response) => (res.json() || []).filter((x: any) => String(x.idUsuarioCoordinador) === String(_idUsuarioCoordinador)));
+        return this._http.get(configuracion.url + 'SubProyecto/GetSubProyectobyidUsuarioCoordinador/idUsuarioCoordinador=' + _idUsuarioCoordinador).map((res: Response) => res.json());
     }
 
     getSubProyectobyidZona(_idZona: number): Observable<any> {
@@ -85,7 +85,7 @@ export class sSubProyecto {
     }
 
     getSubProyectobyvalidado(_validado: boolean): Observable<mSubProyecto[]> {
-        return this._http.get(configuracion.url + 'SubProyecto').map((res: Response) => (res.json() || []).filter((x: any) => x.validado != null && (String(x.validado) === 'true' || String(x.validado) === '1') === (String(_validado) === 'true' || String(_validado) === '1')));
+        return this._http.get(configuracion.url + 'SubProyecto/GetSubProyectobyvalidado/validado=' + _validado).map((res: Response) => res.json());
     }
 
     getSubProyectobyritmoValidado(_ritmoValidado: boolean): Observable<any> {
@@ -153,7 +153,7 @@ export class sSubProyecto {
     }
 
     getSubProyectobyidUsuarioCreador(_idUsuarioCreador: number): Observable<any> {
-        return this._http.get(configuracion.url + 'SubProyecto').map((res: Response) => (res.json() || []).filter((x: any) => String(x.idUsuarioCreador) === String(_idUsuarioCreador)));
+        return this._http.get(configuracion.url + 'SubProyecto/GetSubProyectobyidUsuarioCreador/idUsuarioCreador=' + _idUsuarioCreador).map((res: Response) => res.json());
     }
 
     getSubProyectobyidUsuarioRemovedor(_idUsuarioRemovedor: number): Observable<any> {

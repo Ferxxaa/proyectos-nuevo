@@ -16,7 +16,8 @@ export class sVis_ProyectoMatriz{
     ){}
 
     getVis_ProyectoMatriz(): Observable<any>{
-        return this._http.get(configuracion.url+'Vis_ProyectoMatriz').map((res: Response) => res.json());
+        // La vista trae también las matrices dadas de baja: se muestran solo las activas
+        return this._http.get(configuracion.url+'Vis_ProyectoMatriz').map((res: Response) => res.json().filter((m: any) => m.activo !== false));
     }
 
     getVis_ProyectoMatrizbyID(_id:number): Observable<any>{

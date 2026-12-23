@@ -48,7 +48,7 @@ export class sMis_Proyectos{
     }
 
     getMis_ProyectosbyidSubProyecto(_idSubProyecto:number): Observable<any>{
-        return this._http.get(configuracion.url+'Mis_Proyectos').map((res: Response) => (res.json() || []).filter((x: any) => String(x.idSubProyecto) === String(_idSubProyecto)));
+        return this._http.get(configuracion.url + 'Mis_Proyectos/GetMis_ProyectosbyidSubProyecto/idSubProyecto=' + _idSubProyecto).map((res: Response) => res.json());
     }
 
     getMis_ProyectosbynombreProyectoMatriz(_nombreProyectoMatriz:string): Observable<any>{
@@ -64,7 +64,7 @@ export class sMis_Proyectos{
     }
 
     getMis_ProyectosbynombreEstadoProyecto(_nombreEstadoProyecto:string): Observable<any>{
-        return this._http.get(configuracion.url+'Mis_Proyectos').map((res: Response) => (res.json() || []).filter((x: any) => String(x.nombreEstadoProyecto).trim().toLowerCase() === String(_nombreEstadoProyecto).trim().toLowerCase()));
+        return this._http.get(configuracion.url + 'Mis_Proyectos/GetMis_ProyectosbynombreEstadoProyecto/nombreEstadoProyecto=' + _nombreEstadoProyecto).map((res: Response) => res.json());
     }
 
     getMis_ProyectosbynombreTipoIntervencion(_nombreTipoIntervencion:string): Observable<any>{
