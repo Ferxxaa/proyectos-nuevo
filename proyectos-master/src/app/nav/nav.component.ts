@@ -253,7 +253,7 @@ export class NavComponent implements OnInit, AfterViewInit, OnDestroy {
     this.barraMenu.classList.remove('menu-cerrado');
     this.elevarBarra();
     if (!this.barraVisible()) {
-      this.ajustados.slice().reverse().forEach(a => a.el.style.marginLeft = a.margen);
+      this.ajustados.slice().reverse().forEach(a => this.ponerPosicion(a.el, a.original));
     }
   }
 
@@ -285,7 +285,7 @@ export class NavComponent implements OnInit, AfterViewInit, OnDestroy {
     this.bajarBarra();
     this.barraMenu.classList.add('menu-cerrado');
     this.barraMenu.classList.remove('menu-asomado');
-    this.ajustados.forEach(a => a.el.style.marginLeft = a.margenCerrado);
+    this.ajustados.forEach(a => this.ponerPosicion(a.el, a.cerrado));
     this.reajustarContenido();
   }
 
@@ -338,18 +338,33 @@ export class NavComponent implements OnInit, AfterViewInit, OnDestroy {
     for (let i = 0; i < document.body.children.length; i++) revisar(document.body.children[i], 0);
 
     encontrados.forEach(el => {
-      const margen = parseFloat(window.getComputedStyle(el).marginLeft) || 0;
-      const margenCerrado = (margen - diferencia) + 'px';
-      this.ajustados.push({ el: el, margen: el.style.marginLeft, margenCerrado: margenCerrado, transicion: el.style.transition });
+      // Si la plantilla lo corre con "left", se quita de ahí: con margen quedaría salido por la derecha
+      const estilo = window.getComputedStyle(el);
+      const izquierda = estilo.position === 'relative' ? Math.max(0, parseFloat(estilo.left) || 0) : 0;
+      const quitar = Math.min(izquierda, diferencia);
+      const margen = parseFloat(estilo.marginLeft) || 0;
+      const cerrado = {
+        'left': quitar ? (izquierda - quitar) + 'px' : '',
+        'margin-left': diferencia > quitar ? (margen - (diferencia - quitar)) + 'px' : ''
+      };
+      const original = { 'left': el.style.left, 'margin-left': el.style.marginLeft };
+      this.ajustados.push({ el: el, original: original, cerrado: cerrado, transicion: el.style.transition });
       el.style.transition = 'none';
-      el.style.marginLeft = margenCerrado;
+      this.ponerPosicion(el, cerrado);
+    });
+  }
+
+  private ponerPosicion(el: any, valores: any) {
+    Object.keys(valores).forEach(propiedad => {
+      el.style.removeProperty(propiedad);
+      if (valores[propiedad]) el.style.setProperty(propiedad, valores[propiedad], 'important');
     });
   }
 
   private restaurarContenido() {
     // Al revés, por si un mismo elemento se ajustó más de una vez
     this.ajustados.reverse().forEach(a => {
-      a.el.style.marginLeft = a.margen;
+      this.ponerPosicion(a.el, a.original);
       a.el.style.transition = a.transicion;
     });
     this.ajustados = [];

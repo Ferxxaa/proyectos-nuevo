@@ -37,7 +37,7 @@
                 <label for="searchInput">Buscar</label>
                 <div class="mp-buscador">
                   <i class="fa fa-search" aria-hidden="true"></i>
-                  <input type="text" id="searchInput" [(ngModel)]="searchText" (keyup)="applyFilters()"
+                  <input type="text" id="searchInput" [(ngModel)]="searchText" (ngModelChange)="searchText = $event; applyFilters()"
                          placeholder="Matriz, proyecto, sub-proyecto o responsable">
                 </div>
               </div>
@@ -57,8 +57,8 @@
               </div>
               <div class="mp-campo">
                 <label for="drdEstado">Estado</label>
-                <select id="drdEstado" [(ngModel)]="drdEstado" (change)="applyFilters()" name="drdEstado">
-                  <option value=0 selected>Todos</option>
+                <select id="drdEstado" [(ngModel)]="drdEstado" (change)="cambiarEstado()" name="drdEstado">
+                  <option value=0 selected>En curso</option>
                   <option *ngFor="let Estado of Estados" value={{Estado.idEstadoProyecto}}>{{Estado.nombreEstadoProyecto}}</option>
                 </select>
               </div>

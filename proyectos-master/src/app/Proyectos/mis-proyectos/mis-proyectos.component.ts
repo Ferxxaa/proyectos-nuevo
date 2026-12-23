@@ -115,6 +115,13 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
   // Evita que un cálculo viejo (más lento) pise el resultado del más reciente
   private idCalculo: number = 0;
 
+  /** Etapas ya pedidas por sub-proyecto: al filtrar no se vuelven a pedir al servidor. */
+  private cacheDetalles: { [idSubProyecto: string]: Promise<any[]> } = {};
+
+  /** Las dos cargas van en paralelo: se guardan aparte para que una no borre a la otra. */
+  private proyectosPropios: any[] = [];
+  private proyectosCliente: any[] = [];
+
   // Suscripción al router para detectar cuando se vuelve a esta vista
   private routerSub: Subscription;
   private unsubscribeControlesAvance: () => void;
@@ -170,9 +177,15 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
     this.cargarTodo();
 
     // Detectar cuando se navega de vuelta a esta ruta y recargar
+    // (el primer aviso es el de esta misma entrada, que ya se está cargando)
+    let primeraEntrada = true;
     this.routerSub = this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe((event: NavigationEnd) => {
+        if (primeraEntrada) {
+          primeraEntrada = false;
+          return;
+        }
         if (event.url.includes('MisProyectos')) {
           this.resetearEstado();
           this.cargarTodo();
@@ -196,6 +209,9 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
   }
 
   private resetearEstado() {
+    this.proyectosPropios = [];
+    this.proyectosCliente = [];
+    this.cacheDetalles = {};
     this.MisProyectos = [];
     this.MisProyectosOriginal = [];
     this.subProyectosSeleccionados = [];
@@ -223,7 +239,8 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
     });
 
     this._sEstadoProyecto.getEstadoProyecto().subscribe(result => {
-      this.Estados = result;
+      // Creado, Abortado y Validado están dados de baja en la base: no se ofrecen en el filtro
+      this.Estados = (result || []).filter((e: any) => e.activo !== false);
     });
 
     this.cargaPerfiles();
@@ -258,24 +275,19 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
 
   private getCliente() {
     this.ClienteProyecto.getUsuarioClienteProyectobyidUsuarioCliente(this.usuario.idUsuario).subscribe(res => {
-      if (res.length) {
+      // El servicio también trae las asignaciones ya removidas: solo valen las activas y sin repetir
+      const vistos: any = {};
+      const vigentes = (res || []).filter((p: any) => {
+        if (p.activo === false || vistos[p.idProyecto]) { return false; }
+        return vistos[p.idProyecto] = true;
+      });
+      if (vigentes.length) {
         this.cliente = true;
-        res.forEach(proyecto => {
+        this.proyectosCliente = [];
+        vigentes.forEach((proyecto: any) => {
           this._sMis_Proyectos.getMis_ProyectosbyidProyecto(proyecto.idProyecto).subscribe(res => {
-            this.MisProyectosOriginal = this.MisProyectosOriginal.concat(res);
-            this.MisProyectosOriginal = Array.from(new Set(this.MisProyectosOriginal.map(el => el.idSubProyecto))).map(id => {
-              const proyecto = this.MisProyectosOriginal.find(el => el.idSubProyecto == id);
-              if (proyecto && this.Proyectos && this.ProyectosMatriz) {
-                const proyectoBase = this.Proyectos.find(p => p.idProyecto === proyecto.idProyecto);
-                if (proyectoBase && proyectoBase.idProyectoMatriz) {
-                  const matriz = this.ProyectosMatriz.find(pm => pm.idProyectoMatriz === proyectoBase.idProyectoMatriz);
-                  if (matriz) {
-                    proyecto.nombreProyectoMatriz = matriz.nombreProyectoMatriz;
-                  }
-                }
-              }
-              return proyecto;
-            });
+            this.proyectosCliente = this.proyectosCliente.concat(res || []);
+            this.unirProyectos();
             this.applyFilters();
           });
         });
@@ -283,28 +295,47 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Junta las dos cargas, sin repetir sub-proyectos, y completa el nombre de la matriz. */
+  private unirProyectos() {
+    const vistos: any = {};
+    this.MisProyectosOriginal = this.proyectosPropios.concat(this.proyectosCliente).filter(el => {
+      if (!el || vistos[el.idSubProyecto]) { return false; }
+      return vistos[el.idSubProyecto] = true;
+    });
+    this.MisProyectosOriginal.forEach((proyecto: any) => {
+      this.fechasLocales(proyecto);
+      const proyectoBase = (this.Proyectos || []).find(p => p.idProyecto === proyecto.idProyecto);
+      if (proyectoBase && proyectoBase.idProyectoMatriz) {
+        const matriz = (this.ProyectosMatriz || []).find(pm => pm.idProyectoMatriz === proyectoBase.idProyectoMatriz);
+        if (matriz) {
+          proyecto.nombreProyectoMatriz = matriz.nombreProyectoMatriz;
+        }
+      }
+    });
+  }
+
+  /** La API manda las fechas con "Z" (hora UTC) y en Chile se ven un día antes: se les quita la "Z". */
+  private fechasLocales(registro: any): any {
+    Object.keys(registro || {}).forEach(campo => {
+      const valor = registro[campo];
+      if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(valor)) {
+        registro[campo] = valor.slice(0, -1);
+      }
+    });
+    return registro;
+  }
+
   private cargaMisProyectos() {
     if (this.SubGerenteProy || this.Seguridad) {
       this._sMis_Proyectos.getMis_Proyectos().subscribe(res => {
-        this.MisProyectosOriginal = Array.from(new Set(res.map(el => el.idSubProyecto))).map(id => {
-          const proyecto = res.find(el => el.idSubProyecto == id);
-          if (proyecto && this.Proyectos && this.ProyectosMatriz) {
-            const proyectoBase = this.Proyectos.find(p => p.idProyecto === proyecto.idProyecto);
-            if (proyectoBase && proyectoBase.idProyectoMatriz) {
-              const matriz = this.ProyectosMatriz.find(pm => pm.idProyectoMatriz === proyectoBase.idProyectoMatriz);
-              if (matriz) {
-                proyecto.nombreProyectoMatriz = matriz.nombreProyectoMatriz;
-              }
-            }
-          }
-          return proyecto;
-        });
-
+        this.proyectosPropios = res || [];
+        this.unirProyectos();
         this.applyFilters();
       });
     } else {
       this._sMis_Proyectos.getMis_ProyectosbyidUsuarioCoordinador(this.usuario.idUsuario).subscribe(result => {
-        this.MisProyectosOriginal = result;
+        this.proyectosPropios = result || [];
+        this.unirProyectos();
         this.applyFilters();
       });
     }
@@ -610,7 +641,8 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
   Buscar() {
     if (!this.cliente) {
       this._sMis_Proyectos.getMis_ProyectosbyidUsuarioCoordinador(this.usuario.idUsuario).subscribe(result => {
-        this.MisProyectosOriginal = result;
+        this.proyectosPropios = result || [];
+        this.unirProyectos();
         this.applyFilters();
         this.LoadingTabla = false;
       });
@@ -624,8 +656,8 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
    * (más lo que traigan los servicios de subgerente / director). Así un coordinador también tiene filtros.
    */
   private armarOpcionesFiltro() {
-    // solo sub-proyectos activos (no finalizados/cerrados) y de matrices visibles
-    const base = (this.MisProyectosOriginal || []).filter(el => this.esActivo(el) && !this.esMatrizOculta(el));
+    // mismas reglas de estado que la tabla, para no ofrecer matrices o proyectos que darían vacío
+    const base = (this.MisProyectosOriginal || []).filter(el => this.cumpleEstado(el) && !this.esMatrizOculta(el));
     const clave = (t: any) => String(t || '').trim().toUpperCase();
 
     const matrices: { [k: string]: string } = {};
@@ -646,10 +678,37 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
   }
 
-  /** Activo = sin estado o con estado distinto de finalizado/cerrado. */
-  private esActivo(el: any): boolean {
+  /** Terminado = Finalizado (5) o Cerrado (7). */
+  private esTerminado(el: any): boolean {
+    const id = Number(el && el.idEstadoProyecto);
     const estado = (el && el.nombreEstadoProyecto || '').toLowerCase().trim();
-    return !estado || ['finalizado', 'finalizada', 'cerrado', 'cerrada'].indexOf(estado) < 0;
+    return id === 5 || id === 7 || ['finalizado', 'finalizada', 'cerrado', 'cerrada'].indexOf(estado) >= 0;
+  }
+
+  /** En curso = no terminado y no dado de baja (activo = false). */
+  private esActivo(el: any): boolean {
+    return !!el && el.activo !== false && !this.esTerminado(el);
+  }
+
+  /**
+   * Filtro de estado: "En curso" (0) nunca muestra finalizados, cerrados ni dados de baja, aunque se
+   * filtre por matriz, proyecto o texto. Para verlos hay que elegir Finalizado o Cerrado.
+   */
+  private cumpleEstado(el: any): boolean {
+    const estadoSel = Number(this.drdEstado);
+    if (!(estadoSel > 0)) { return this.esActivo(el); }
+    if (Number(el.idEstadoProyecto) !== estadoSel) { return false; }
+    return this.esTerminado(el) || el.activo !== false;
+  }
+
+  /** Al cambiar el estado cambian las matrices y proyectos disponibles: lo que ya no exista vuelve a "Todos". */
+  cambiarEstado() {
+    this.armarOpcionesFiltro();
+    const matrizSel = this.matrizSeleccionada();
+    if (matrizSel && !this.opcionesMatriz.some(m => m.valor === matrizSel)) {
+      this.drdProyectoMatriz = 0;
+    }
+    this.cambiarMatriz();
   }
 
   /** Matrices de prueba que no se muestran. */
@@ -678,10 +737,8 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
 
   applyFilters() {
     this.armarOpcionesFiltro();
-    const base = [...(this.MisProyectosOriginal || [])];
-    let lista = base;
+    let lista = (this.MisProyectosOriginal || []).filter(el => this.cumpleEstado(el) && !this.esMatrizOculta(el));
 
-    const estadoSel   = Number(this.drdEstado);
     const matrizSel   = this.matrizSeleccionada();
     const proyectoSel = Number(this.drdProyecto);
 
@@ -693,10 +750,6 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
       lista = lista.filter(el => el.idProyecto == proyectoSel);
     }
 
-    if (estadoSel > 0) {
-      lista = lista.filter(el => el.idEstadoProyecto == estadoSel);
-    }
-
     if (this.searchText && this.searchText.trim().length > 0) {
       const searchTerm = this.searchText.toLowerCase().trim();
       lista = lista.filter(el => {
@@ -706,25 +759,6 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
                (el.Responsable          || '').toLowerCase().includes(searchTerm);
       });
     }
-
-    if (estadoSel === 0 && !matrizSel && proyectoSel === 0 && (!this.searchText || this.searchText.trim().length === 0)) {
-      lista = base.filter(el => {
-        const estado = (el.nombreEstadoProyecto || '').toLowerCase().trim();
-        if (!estado) return true;
-        return !['finalizado', 'finalizada', 'cerrado', 'cerrada'].includes(estado);
-      });
-    }
-
-    const nombresOcultos = [
-      'matriz trazas',
-      'proyecto matriz 2',
-      'prueba proyecto matriz',
-      'prueba cliente'
-    ];
-    lista = lista.filter(el => {
-      const nombre = (el.nombreProyectoMatriz || '').toLowerCase();
-      return !nombresOcultos.includes(nombre);
-    });
 
     this.MisProyectos = Array.from(new Set(lista.map(el => el.idSubProyecto)))
       .map(id => lista.find(el => el.idSubProyecto == id));
@@ -759,11 +793,26 @@ export class MisProyectosComponent implements OnInit, OnDestroy {
     this.router.navigate(['/Proyectos-SubProyecto']);
   }
 
+  /** Pide las etapas una sola vez por sub-proyecto. Si una falla, no bota el resto de la tabla. */
+  private obtenerDetalle(idSubProyecto: number): Promise<any[]> {
+    const clave = String(idSubProyecto);
+    if (!this.cacheDetalles[clave]) {
+      this.cacheDetalles[clave] = this._sDetalleSubProyecto.asyncDetalleSubProyectobyidSubProyecto(idSubProyecto)
+        .then((detalle: any) => (detalle || []).map((etapa: any) => this.fechasLocales(etapa)))
+        .catch((error: any) => {
+          console.error('No se pudieron cargar las etapas del sub-proyecto ' + clave + ':', error);
+          delete this.cacheDetalles[clave];
+          return [];
+        });
+    }
+    return this.cacheDetalles[clave];
+  }
+
   async calDuracionProy(misProyectos: mMis_Proyectos[], idCalculo?: number) {
     const idActual = idCalculo !== undefined ? idCalculo : ++this.idCalculo;
     try {
       const results = await Promise.all((misProyectos || []).map(async el => {
-        const detalle = await this._sDetalleSubProyecto.asyncDetalleSubProyectobyidSubProyecto(el.idSubProyecto);
+        const detalle = await this.obtenerDetalle(el.idSubProyecto);
         const copy = { ...el } as any;
         const etapas = (detalle || []).slice().sort((a, b) => Number(a.idEtapa) - Number(b.idEtapa));
         const etapaActual = etapas.find(etapa => etapa.vigente);
