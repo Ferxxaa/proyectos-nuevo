@@ -3209,3 +3209,32 @@ select.input-tipo:disabled {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* Descripción editable en la misma celda */
+.tabla-control-hallazgos .descripcion-celda .descripcion-editar {
+  display: block;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  max-height: 140px;
+  margin: 0;
+  padding: 4px 7px;
+  border: 1px solid #b7c9d6;
+  border-radius: 4px;
+  background: #fff;
+  color: #2f363d;
+  font-family: 'Open Sans', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  resize: vertical;
+}
+
+.tabla-control-hallazgos .descripcion-celda .descripcion-editar:focus {
+  outline: none;
+  border-color: #075f91;
+  box-shadow: 0 0 0 2px rgba(7, 95, 145, 0.15);
+}
+
+.tabla-control-hallazgos .descripcion-celda .descripcion-editar:disabled {
+  background: #f4f6f8;
+}

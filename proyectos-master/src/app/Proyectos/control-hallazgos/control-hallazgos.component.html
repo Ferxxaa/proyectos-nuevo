@@ -244,7 +244,7 @@
               </div>
             </td>
           </tr>
-          <ng-container *ngFor="let item of hallazgosFiltrados; let i = index">
+          <ng-container *ngFor="let item of hallazgosFiltrados; let i = index; trackBy: trackReporte">
             <tr [class.fila-bloqueada]="item.bloqueado && esSubGerente">
               <td class="numero-fila">
                 {{item.numero}}
@@ -338,7 +338,11 @@
                 </select>
               </td>
               <td class="descripcion-celda">
-                <div class="descripcion-texto" [title]="item.descripcion || ''">{{item.descripcion || '-'}}</div>
+                <div class="descripcion-texto" *ngIf="hallazgoEnEdicionId !== item.id" [title]="item.descripcion || ''">{{item.descripcion || '-'}}</div>
+                <textarea class="descripcion-editar" rows="2" *ngIf="hallazgoEnEdicionId === item.id"
+                          placeholder="Descripción" aria-label="Descripción"
+                          [(ngModel)]="descripcionEnEdicion"
+                          [disabled]="soloLectura || guardandoEdicionHallazgo"></textarea>
               </td>
               <td class="bitacora-toggle-celda">
                 <button class="btn-accion btn-bitacora btn-bitacora-icon"
@@ -413,12 +417,14 @@
                 <ng-template #accionesEdicion>
                   <button class="btn-accion btn-guardar"
                           (click)="guardarEdicionHallazgo()"
+                          [disabled]="guardandoEdicionHallazgo"
                       title="Guardar cambios"
                       aria-label="Guardar cambios">
-                    <i class="fa fa-check"></i>
+                    <i class="fa" [ngClass]="guardandoEdicionHallazgo ? 'fa-spinner fa-spin' : 'fa-check'"></i>
                   </button>
                   <button class="btn-accion btn-cancelar"
                           (click)="cancelarEdicionHallazgo(item)"
+                          [disabled]="guardandoEdicionHallazgo"
                       title="Cancelar edición"
                       aria-label="Cancelar edición">
                     <i class="fa fa-times"></i>

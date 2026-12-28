@@ -206,6 +206,9 @@ export class ControlHallazgosComponent implements OnInit, OnDestroy {
   registroEnEdicionId: string | null = null;
   hallazgoEnEdicionId: string | null = null;
   hallazgoOriginalEnEdicion: HallazgoItem | null = null;
+  /** Descripción que se está escribiendo en la fila: se guarda recién con el botón Guardar. */
+  descripcionEnEdicion: string = '';
+  guardandoEdicionHallazgo: boolean = false;
 
   /** Hallazgos bloqueados que el gerente desbloqueó con la clave en esta sesión (solo en memoria). */
   accesoTemporalBloqueo: { [id: string]: boolean } = {};
@@ -461,6 +464,7 @@ export class ControlHallazgosComponent implements OnInit, OnDestroy {
   private iniciarEdicionHallazgo(item: HallazgoItem) {
     if (!item.id || this.hallazgoEnEdicionId) { return; }
     this.hallazgoEnEdicionId = item.id;
+    this.descripcionEnEdicion = item.descripcion || '';
     this.hallazgoOriginalEnEdicion = {
       ...item,
       archivos: (item.archivos || []).slice(),
@@ -469,6 +473,33 @@ export class ControlHallazgosComponent implements OnInit, OnDestroy {
   }
 
   guardarEdicionHallazgo() {
+    const id = this.hallazgoEnEdicionId;
+    if (this.soloLectura || !id || this.guardandoEdicionHallazgo) { return; }
+
+    // Los demás campos se guardan al cambiarlos; la descripción se guarda aquí, y solo si cambió
+    const original = this.hallazgoOriginalEnEdicion;
+    const descripcion = (this.descripcionEnEdicion || '').trim();
+    if (descripcion === ((original && original.descripcion) || '').trim()) {
+      this.finalizarEdicionHallazgo();
+      return;
+    }
+
+    this.guardandoEdicionHallazgo = true;
+    firestoreDB.collection('hallazgos').doc(id).update({ descripcion: descripcion })
+      .then(() => {
+        this.guardandoEdicionHallazgo = false;
+        const item = this.hallazgos.find(h => h.id === id);
+        if (item) { item.descripcion = descripcion; }
+        this.finalizarEdicionHallazgo();
+      })
+      .catch((error: any) => {
+        // La fila sigue en edición para no perder lo escrito
+        this.guardandoEdicionHallazgo = false;
+        Swal.fire('Error', 'No se pudo guardar la descripción: ' + error.message, 'error');
+      });
+  }
+
+  private finalizarEdicionHallazgo() {
     if (this.hallazgoEnEdicionId) {
       delete this.accesoTemporalBloqueo[this.hallazgoEnEdicionId];
     }
