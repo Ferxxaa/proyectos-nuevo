@@ -331,6 +331,7 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
   arrastrando = false;
   private modoArrastre: 'agregar' | 'quitar' = 'agregar';
   private huboCambiosArrastre = false;
+  private arrastreDesdeFinde = false;   // el arrastre partió en sábado o domingo
 
   private nombreUsuario = '';
   private timerGuardar: any = null;
@@ -1098,6 +1099,12 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
     return !!info && !info.rojo;
   }
 
+  /** Sábado o domingo: no se programa solo, pero se puede marcar a mano (proyectos que trabajan el fin de semana). */
+  private esFinde(dia: number): boolean {
+    const info = this.dias[dia - 1];
+    return !!info && info.finde;
+  }
+
   private diasProgramados(a: ActividadPrograma): number[] {
     const habiles = this.dias.filter(d => !d.rojo).map(d => d.dia);
     if (a.frecuencia === 'DIARIA') { return habiles; }
@@ -1231,9 +1238,11 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
 
     const celdas: CeldaVista[] = this.dias.map(d => {
       let clase = '';
-      if (d.rojo) { clase = 'c-rojo'; }
+      const programado = a.programados.indexOf(d.dia) >= 0;
+      // Fin de semana marcado a mano: cuenta como cualquier día programado (el fondo rojo se mantiene en la vista)
+      if (d.rojo && !(d.finde && programado)) { clase = 'c-rojo'; }
       else if (antiguo) { clase = 'c-verde'; }
-      else if (a.programados.indexOf(d.dia) >= 0) { clase = sn ? 'c-verde' : 'c-azul'; }
+      else if (programado) { clase = sn ? 'c-verde' : 'c-azul'; }
 
       const marcada = clase === 'c-azul' || clase === 'c-verde';
       const reg = regs[String(d.dia)];
@@ -1293,7 +1302,8 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
   }
 
   celdaClicable(c: CeldaVista, f: FilaVista): boolean {
-    if (c.clase === 'c-rojo') { return false; }
+    // En borrador los sábados y domingos también se pueden marcar; los feriados de semana no
+    if (c.clase === 'c-rojo') { return this.enEdicion && this.esFinde(c.dia); }
     if (this.enEdicion) { return true; }
     if (!this.esMarcada(c)) { return false; }
     if (this.enControl) { return true; }
@@ -1302,12 +1312,14 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
   }
 
   tituloCelda(c: CeldaVista): string {
-    if (!this.esMarcada(c)) { return ''; }
+    const finde = this.esFinde(c.dia);
+    if (!this.esMarcada(c)) { return finde && this.enEdicion ? 'Fin de semana — clic para programar' : ''; }
     let t = c.clase === 'c-verde' ? 'Según necesidad' : 'Programado';
     if (c.cump === 100) { t = 'Realizado (100%)'; }
     else if (c.cump === 75) { t = 'Parcial (75%)'; }
     else if (c.cump === 50) { t = 'Parcial (50%)'; }
     else if (c.cump === 0) { t = 'No hecho (0%)'; }
+    if (finde) { t += ' · fin de semana'; }
     if (c.hhTrab) { t += ' · ' + String(c.hhTrab).replace('.', ',') + ' HH trabajadas'; }
     if (c.hhMin) { t += ' · ' + formatoHM(c.hhMin) + ' HH'; }
     if (c.adj) { t += ' · ' + c.adj + (c.adj === 1 ? ' adjunto' : ' adjuntos'); }
@@ -1333,12 +1345,16 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
     this.modoArrastre = marcado ? 'quitar' : 'agregar';
     this.arrastrando = true;
     this.huboCambiosArrastre = false;
+    this.arrastreDesdeFinde = this.esFinde(c.dia);
     this.aplicarArrastre(f, c);
   }
 
   /** Mientras se mantiene apretado, cada día por el que pasa el mouse toma la misma acción. */
   entrarCelda(f: FilaVista, c: CeldaVista) {
     if (!this.arrastrando || !this.programa || !this.enEdicion || !this.celdaClicable(c, f)) { return; }
+    // Al marcar varios días de corrido desde un día de semana se saltan sábado y domingo:
+    // para marcarlos hay que partir el clic en el fin de semana
+    if (this.modoArrastre === 'agregar' && !this.arrastreDesdeFinde && this.esFinde(c.dia)) { return; }
     this.aplicarArrastre(f, c);
   }
 
@@ -1405,14 +1421,15 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
 
   regenerar() {
     if (!this.programa || !this.enEdicion) { return; }
-    if (!confirm('Se reprograman todas las actividades según su frecuencia. ¿Continuar?')) { return; }
+    if (!confirm('Se reprograman todas las actividades según su frecuencia.\n\n' +
+      'Los sábados y domingos marcados a mano se mantienen. ¿Continuar?')) { return; }
     this.dias = this.construirDias(this.programa.feriados);
     this.programa.actividades.forEach(a => this.reprogramarActividad(a));
     this.recalcular();
     this.programarGuardado();
   }
 
-  /** Deja la grilla en blanco; solo quedan los fines de semana y feriados. */
+  /** Deja la grilla en blanco (incluidos los fines de semana marcados a mano). */
   limpiarProgramacion() {
     if (!this.programa || !this.enEdicion) { return; }
     if (!confirm('Se borran todos los días programados de ' + this.meses[this.mesSel - 1] +
@@ -1429,7 +1446,8 @@ export class ProgramaSsoComponent implements OnChanges, OnDestroy {
   // "Según necesidades" no tiene frecuencia fija: conserva los días marcados a mano
   private reprogramarActividad(a: ActividadPrograma) {
     if (this.esSegunNecesidad(a)) { return; }
-    a.programados = this.diasProgramados(a);
+    const findes = a.programados.filter(d => this.esFinde(d));   // marcados a mano: se conservan
+    a.programados = this.diasProgramados(a).concat(findes).sort((x, y) => x - y);
     a.realizados = a.realizados.filter(d => a.programados.indexOf(d) >= 0);
     const regs = registrosDe(a);
     Object.keys(regs).forEach(k => {

@@ -360,7 +360,7 @@
         </span>
 
         <span class="psso-meta" *ngIf="estado === 'borrador' && editable">
-          Haz clic en los días que corresponde cada actividad (o mantén apretado y arrastra para marcar varios) y luego presiona <b>Guardar programación</b>. Después no se podrá modificar.
+          Haz clic en los días que corresponde cada actividad (o mantén apretado y arrastra para marcar varios). Si el proyecto trabaja un fin de semana, también puedes marcar el sábado o domingo. Luego presiona <b>Guardar programación</b>. Después no se podrá modificar.
         </span>
         <span class="psso-meta" *ngIf="estado === 'pendiente'">
           Programado por <b>{{ programa.programadoPor || '—' }}</b>
@@ -470,7 +470,7 @@
                   [class.dia-rojo]="d.rojo"
                   [class.dia-hoy]="d.hoy"
                   [class.clicable]="enEdicion && !d.finde"
-                  [title]="d.feriado ? 'Feriado' : (d.finde ? 'Fin de semana' : (enEdicion ? 'Clic para marcar feriado' : ''))"
+                  [title]="d.feriado ? 'Feriado' : (d.finde ? (enEdicion ? 'Fin de semana: se puede marcar en cada actividad' : 'Fin de semana') : (enEdicion ? 'Clic para marcar feriado' : ''))"
                   (click)="clickDia(d)">
                 <span class="dia-letra">{{ d.hoy ? 'Hoy' : d.letra }}</span>
                 <span class="dia-num">{{ d.dia }}</span>
@@ -556,7 +556,7 @@
 
                   <td *ngFor="let c of f.celdas; let di = index; trackBy: trackDia"
                       class="col-dia celda"
-                      [class.dia-rojo]="c.clase === 'c-rojo'"
+                      [class.dia-rojo]="dias[di]?.rojo"
                       [class.dia-hoy]="dias[di]?.hoy"
                       [class.clicable]="celdaClicable(c, f)"
                       [class.vacia]="!esMarcada(c)"
