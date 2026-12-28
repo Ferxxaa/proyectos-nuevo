@@ -1,36 +1,31 @@
 <section class="programa-calidad" [attr.data-subproyecto-id]="idSubProyecto">
-  <header class="pc-encabezado">
-    <span class="pc-icono" aria-hidden="true">
-      <i class="fa fa-check-circle"></i>
-    </span>
+
+  <!-- Encabezado -->
+  <header class="pc-header">
     <div class="pc-titulo">
-      <h3>{{titulo}}</h3>
-      <p>{{nombreSubProyecto || 'Programación mensual y control de cumplimiento'}}</p>
-    </div>
-    <div class="pc-acciones">
-      <div class="pc-anio">
-        <button type="button" class="pc-flecha" (click)="cambiarAnio(-1)" title="Año anterior"><i class="fa fa-chevron-left"></i></button>
-        <span>{{anio}}</span>
-        <button type="button" class="pc-flecha" (click)="cambiarAnio(1)" title="Año siguiente"><i class="fa fa-chevron-right"></i></button>
+      <span class="pc-icono"><i class="fa fa-calendar-check-o" aria-hidden="true"></i></span>
+      <div>
+        <h5>{{titulo}}</h5>
+        <p *ngIf="nombreSubProyecto">{{nombreSubProyecto}}</p>
       </div>
+    </div>
+    <div class="pc-anio">
+      <button type="button" class="pc-flecha" (click)="cambiarAnio(-1)" title="Año anterior"><i class="fa fa-chevron-left"></i></button>
+      <span>{{anio}}</span>
+      <button type="button" class="pc-flecha" (click)="cambiarAnio(1)" title="Año siguiente"><i class="fa fa-chevron-right"></i></button>
     </div>
   </header>
 
   <!-- Pestañas de meses -->
   <div class="pc-meses" role="tablist" aria-label="Mes del programa">
     <button type="button" *ngFor="let m of meses; let i = index"
-            class="pc-mes-tab"
-            role="tab"
+            class="pc-mes" role="tab"
             [attr.aria-selected]="esMesSeleccionado(i)"
             [class.activo]="esMesSeleccionado(i)"
             [class.con-datos]="tieneMes(i)"
-            [class.actual]="esMesActual(i)"
             [title]="'Programa ' + m + ' ' + anio + (tieneMes(i) ? ' (creado)' : ' (sin programa)')"
             (click)="seleccionarMesTab(i)">
-      <span class="mes-nombre">
-        {{m}}
-        <i class="mes-hoy" *ngIf="esMesActual(i)" title="Mes actual"></i>
-      </span>
+      <span class="mes-nombre">{{m}} <i class="mes-hoy" *ngIf="esMesActual(i)" title="Mes actual"></i></span>
       <span class="mes-estado">
         <ng-container *ngIf="tieneMes(i)"><i class="fa fa-check-circle" aria-hidden="true"></i> Creado</ng-container>
         <ng-container *ngIf="!tieneMes(i)">Sin programa</ng-container>
@@ -38,24 +33,16 @@
     </button>
   </div>
 
-  <!-- Error visible -->
-  <div class="pc-alerta-error" *ngIf="mensajeError">
-    <i class="fa fa-exclamation-triangle"></i>
-    <span>{{mensajeError}}</span>
-  </div>
+  <div class="pc-aviso-error" *ngIf="mensajeError"><i class="fa fa-exclamation-triangle"></i> {{mensajeError}}</div>
 
-  <!-- Cargando -->
-  <div class="pc-vacio" *ngIf="cargando">
-    <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
-    <p class="pc-cargando">Cargando programa...</p>
-  </div>
+  <div class="pc-cargando" *ngIf="cargando"><div class="pc-spinner"></div> Cargando programa...</div>
 
-  <!-- Vacío -->
+  <!-- Mes sin programa -->
   <div class="pc-vacio" *ngIf="!cargando && !programaActual">
     <i class="fa fa-calendar-plus-o" aria-hidden="true"></i>
-    <h4>No hay Programa de Calidad para {{nombreMes(mesSeleccionado || mesHoy())}}</h4>
+    <strong>No hay Programa de Calidad para {{nombreMes(mesSeleccionado || mesHoy())}}</strong>
     <p *ngIf="!soloLectura">Se copian las actividades del mes anterior (o la plantilla base) con la grilla en blanco para que marques los días.</p>
-    <button type="button" class="pc-btn pc-btn-primario" *ngIf="!soloLectura" (click)="crearProgramaMes()">
+    <button type="button" class="pc-btn primario" *ngIf="!soloLectura" (click)="crearProgramaMes()">
       <i class="fa fa-plus"></i> Crear Programa Calidad {{nombreMes(mesSeleccionado || mesHoy())}}
     </button>
   </div>
@@ -65,303 +52,326 @@
     <!-- Estado / flujo -->
     <div class="pc-estado-card" [ngClass]="'est-' + p.estado">
       <div class="pc-estado-info">
-        <span class="pc-badge-estado" [ngClass]="'badge-' + p.estado">
+        <span class="pc-badge" [ngClass]="'badge-' + p.estado">
           <i class="fa" [ngClass]="p.estado === 'validado' ? 'fa-check-circle' : (p.estado === 'pendiente' ? 'fa-clock-o' : 'fa-pencil')"></i>
           {{textoEstado(p.estado)}}
         </span>
-
-        <span class="pc-estado-meta" *ngIf="p.estado === 'borrador' && !soloLectura">
+        <span class="pc-meta" *ngIf="p.estado === 'borrador' && !soloLectura">
           Haz clic en los días que corresponde cada actividad (o mantén apretado y arrastra para marcar varios) y luego presiona
           <b>Guardar programación</b>. Después no se podrá modificar.
         </span>
-        <span class="pc-estado-meta" *ngIf="p.estado === 'pendiente'">
+        <span class="pc-meta" *ngIf="p.estado === 'pendiente'">
           Programado por <b>{{p.programadoPor || '—'}}</b>
           <ng-container *ngIf="p.fechaProgramado"> el {{p.fechaProgramado | date:'dd/MM/yyyy HH:mm'}}</ng-container>.
           <ng-container *ngIf="!puedeValidar"> Debe validarlo el Director de Proyecto o el Sub-gerente.</ng-container>
         </span>
-        <span class="pc-estado-meta" *ngIf="p.estado === 'validado'">
+        <span class="pc-meta" *ngIf="p.estado === 'validado'">
           Validado por <b>{{p.validadoPor || '—'}}</b>
           <ng-container *ngIf="p.fechaValidado"> el {{p.fechaValidado | date:'dd/MM/yyyy HH:mm'}}</ng-container>.
-          <ng-container *ngIf="!soloLectura"> Marca el cumplimiento en los días programados.</ng-container>
+          <ng-container *ngIf="!soloLectura"> Haz clic en un día programado para registrar el cumplimiento y adjuntar respaldos.</ng-container>
         </span>
       </div>
 
       <div class="pc-estado-acciones">
-        <span class="pc-guardado" *ngIf="estadoGuardado" [ngClass]="'pc-guardado-' + estadoGuardado">
-          <ng-container [ngSwitch]="estadoGuardado">
-            <ng-container *ngSwitchCase="'pendiente'"><i class="fa fa-circle"></i> Cambios sin guardar</ng-container>
-            <ng-container *ngSwitchCase="'guardando'"><i class="fa fa-spinner fa-spin"></i> Guardando...</ng-container>
-            <ng-container *ngSwitchCase="'guardado'"><i class="fa fa-check"></i> Guardado</ng-container>
-            <ng-container *ngSwitchCase="'error'"><i class="fa fa-exclamation-triangle"></i> Error al guardar</ng-container>
-          </ng-container>
-        </span>
+        <span class="pc-guardado" [class.error]="estadoGuardado === 'error'">{{textoGuardado}}</span>
 
-        <!-- Borrador -->
-        <button type="button" class="pc-btn pc-btn-primario"
-                *ngIf="p.estado === 'borrador' && !soloLectura"
-                (click)="solicitarGuardarProgramacion()">
+        <button type="button" class="pc-btn primario" *ngIf="p.estado === 'borrador' && !soloLectura" (click)="solicitarGuardarProgramacion()">
           <i class="fa fa-floppy-o"></i> Guardar programación
         </button>
-
-        <!-- Pendiente -->
         <ng-container *ngIf="p.estado === 'pendiente' && puedeValidar">
-          <button type="button" class="pc-btn pc-btn-peligro" (click)="solicitarDevolver()">
-            <i class="fa fa-times"></i> Rechazar
-          </button>
-          <button type="button" class="pc-btn pc-btn-exito" (click)="solicitarValidar()">
-            <i class="fa fa-check"></i> Validar programa
-          </button>
+          <button type="button" class="pc-btn peligro" (click)="solicitarDevolver()"><i class="fa fa-times"></i> Rechazar</button>
+          <button type="button" class="pc-btn exito" (click)="solicitarValidar()"><i class="fa fa-check"></i> Validar programa</button>
         </ng-container>
-
-        <!-- Validado -->
-        <button type="button" class="pc-btn pc-btn-blanco"
-                *ngIf="p.estado === 'validado' && puedeValidar"
-                (click)="solicitarReabrir()">
+        <button type="button" class="pc-btn" *ngIf="p.estado === 'validado' && puedeValidar" (click)="solicitarReabrir()">
           <i class="fa fa-unlock"></i> Reabrir programación
         </button>
       </div>
     </div>
 
+    <div class="pc-aviso-error" *ngIf="erroresProgramacion.length">
+      <strong><i class="fa fa-exclamation-triangle"></i> Antes de guardar la programación:</strong>
+      <ul><li *ngFor="let e of erroresProgramacion">{{e}}</li></ul>
+    </div>
+
     <!-- Resumen del mes -->
-    <div class="pc-resumen-mes" *ngIf="avanceMes() as av">
-      <div class="pc-kpi-card">
-        <span>Programadas</span>
-        <strong>{{av.programadas}}</strong>
-      </div>
-      <div class="pc-kpi-card">
-        <span>Realizadas</span>
-        <strong>{{av.cumplidas}}</strong>
-      </div>
-      <div class="pc-kpi-card pc-kpi-avance">
+    <div class="pc-resumen" *ngIf="avanceMes() as av">
+      <div class="pc-kpi"><span>Programadas</span><strong>{{av.programadas}}</strong></div>
+      <div class="pc-kpi"><span>Realizadas</span><strong>{{av.cumplidas}}</strong></div>
+      <div class="pc-kpi pc-kpi-avance">
         <div class="pc-av-fila">
-          <span class="pc-av-label">Avance programado</span>
-          <strong class="txt-av-prog">{{av.programadas ? av.pctProgramado + '%' : '-'}}</strong>
-          <div class="pc-av-barra" [title]="av.hastaHoy + ' de ' + av.programadas + ' programadas a la fecha'">
-            <i class="av-prog" [style.width.%]="av.pctProgramado"></i>
-          </div>
+          <div class="pc-av-dato"><span>Avance programado</span><strong class="txt-av-prog">{{av.programadas ? av.pctProgramado + '%' : '-'}}</strong></div>
+          <div class="pc-av-barra" [title]="av.hastaHoy + ' de ' + av.programadas + ' programadas a la fecha'"><i class="av-prog" [style.width.%]="av.pctProgramado"></i></div>
           <small>{{av.hastaHoy}} / {{av.programadas}}</small>
         </div>
         <div class="pc-av-fila">
-          <span class="pc-av-label">Avance real</span>
-          <strong class="txt-av-real">{{av.programadas ? av.pctReal + '%' : '-'}}</strong>
-          <div class="pc-av-barra" [title]="av.cumplidas + ' de ' + av.programadas + ' realizadas'">
-            <i class="av-real" [style.width.%]="av.pctReal"></i>
-          </div>
+          <div class="pc-av-dato"><span>Avance real</span><strong class="txt-av-real">{{av.programadas ? av.pctReal + '%' : '-'}}</strong></div>
+          <div class="pc-av-barra" [title]="av.cumplidas + ' de ' + av.programadas + ' realizadas'"><i class="av-real" [style.width.%]="av.pctReal"></i></div>
           <small>{{av.cumplidas}} / {{av.programadas}}</small>
         </div>
       </div>
-      <div class="pc-kpi-card">
+      <div class="pc-kpi">
         <span>Promedio por ítem</span>
         <strong [ngClass]="'txt-' + claseSemaforo(av.promedio)">{{av.promedio === null ? '-' : av.promedio + '%'}}</strong>
       </div>
     </div>
 
-    <div class="pc-errores" *ngIf="erroresProgramacion.length">
-      <strong><i class="fa fa-exclamation-triangle"></i> Antes de guardar la programación:</strong>
-      <ul>
-        <li *ngFor="let e of erroresProgramacion">{{e}}</li>
-      </ul>
+    <!-- Qué se marca al hacer clic (solo en borrador) -->
+    <div class="pc-herramientas" *ngIf="herramientas.length">
+      <span>Marcar:</span>
+      <button type="button" *ngFor="let h of herramientas" [class.activo]="herramienta === h.valor" (click)="herramienta = h.valor">
+        <i *ngIf="h.icono" class="fa" [ngClass]="h.icono" aria-hidden="true"></i>
+        <span *ngIf="!h.icono" class="marca" [ngClass]="h.clase">{{h.texto}}</span>
+        {{h.etiqueta}}
+      </button>
     </div>
 
-    <!-- Programa -->
-    <div class="pc-card">
-      <div class="pc-card-header pc-franja pc-franja-programa">
-        <h4><i class="fa fa-calendar"></i> Programa {{nombreMes(p.mes)}}</h4>
-        <div class="pc-franja-acciones">
-          <button type="button" class="pc-btn pc-btn-franja" *ngIf="puedeEditarEstructura" (click)="agregarGrupo()">
-            <i class="fa fa-plus"></i> Gestión
-          </button>
-
-        </div>
-      </div>
-
-      <!-- Herramientas -->
-      <div class="pc-herramientas" *ngIf="herramientas.length">
-        <span class="pc-herr-label">{{p.estado === 'validado' ? 'Cumplimiento' : 'Programar'}}</span>
-        <button type="button" class="pc-herr" *ngFor="let h of herramientas"
-                [class.activa]="herramienta === h.valor"
-                (click)="herramienta = h.valor">
-          <span class="pc-swatch" [ngClass]="h.clase">
-            <i *ngIf="h.icono" class="fa" [ngClass]="h.icono"></i>
-            <ng-container *ngIf="!h.icono">{{h.texto}}</ng-container>
-          </span>
-          {{h.etiqueta}}
-        </button>
-        <span class="pc-herr-leyenda">
-          <span class="pc-swatch pc-swatch-feriado"></span> Feriado
-        </span>
-        <span class="pc-herr-leyenda">
-          <span class="pc-swatch pc-swatch-hoy"></span> Hoy
-        </span>
-        <span class="pc-herr-ayuda">
-          <i class="fa fa-info-circle"></i>
-          <ng-container *ngIf="p.estado === 'borrador'">Clic o arrastra sobre los días · Clic en el número del día para marcar feriado</ng-container>
-          <ng-container *ngIf="p.estado === 'validado'">Solo se marcan los días programados</ng-container>
-        </span>
-      </div>
-
-      <div class="pc-bloqueo" *ngIf="!herramientas.length">
-        <i class="fa fa-lock"></i>
-        <ng-container *ngIf="soloLectura">Vista de solo lectura.</ng-container>
-        <ng-container *ngIf="!soloLectura && p.estado === 'pendiente'">
-          Programación enviada a validación: no se puede modificar mientras no la validen o la devuelvan.
-        </ng-container>
-      </div>
-
-      <div class="pc-tabla-wrap">
-        <table class="pc-tabla">
+    <!-- Grilla -->
+    <div class="pc-marco">
+      <div class="pc-scroll">
+        <table class="pc-tabla" [class.edicion]="puedeEditarEstructura" [class.arrastrando]="pintando" [style.min-width.px]="810 + dias.length * 30">
+          <colgroup>
+            <col style="width: 44px">
+            <col style="width: 340px">
+            <col style="width: 166px">
+            <!-- sin ancho fijo: los días se reparten parejo el espacio que sobra -->
+            <col *ngFor="let d of dias">
+            <col style="width: 170px">
+            <col style="width: 90px">
+          </colgroup>
           <thead>
             <tr>
-              <th class="pc-fijo pc-col-num" rowspan="2">#</th>
-              <th class="pc-fijo pc-col-act" rowspan="2">Actividades</th>
-              <th class="pc-fijo pc-col-frec" rowspan="2">Frecuencia</th>
-              <th class="pc-mes-banda" [attr.colspan]="dias.length">{{nombreMes(p.mes)}}</th>
-              <th class="pc-col-tot" rowspan="2">Total<br>programadas</th>
-              <th class="pc-col-tot" rowspan="2">Total<br>cumplidas</th>
-              <th class="pc-col-tot pc-th-ok" rowspan="2">%<br>Cumplimiento</th>
-              <th class="pc-col-tot pc-th-nr" rowspan="2">%<br>Incumplimiento</th>
-              <th class="pc-col-acc" rowspan="2"></th>
-            </tr>
-            <tr>
-              <th class="pc-th-dia" *ngFor="let d of dias"
-                  [class.pc-finde]="d.finDeSemana"
-                  [class.pc-feriado]="esFeriado(d.numero)"
-                  [class.pc-hoy]="d.hoy"
-                  [class.pc-th-editable]="puedeEditarEstructura"
-                  [title]="puedeEditarEstructura ? (esFeriado(d.numero) ? 'Quitar feriado' : 'Marcar feriado') : ''"
+              <th class="col-num fijo-1">N°</th>
+              <th class="col-act fijo-2">Actividad</th>
+              <th>Frecuencia</th>
+              <th class="dia-head" *ngFor="let d of dias"
+                  [class.dia-rojo]="d.finDeSemana || esFeriado(d.numero)"
+                  [class.dia-hoy]="d.hoy"
+                  [class.clicable]="puedeEditarEstructura"
+                  [title]="esFeriado(d.numero) ? 'Feriado' : (d.finDeSemana ? 'Fin de semana' : (puedeEditarEstructura ? 'Clic para marcar feriado' : ''))"
                   (click)="toggleFeriado(d.numero)">
-                <span class="pc-letra">{{d.hoy ? 'Hoy' : d.letra}}</span>
-                <span class="pc-numero">{{d.numero}}</span>
+                <span class="dia-letra">{{d.hoy ? 'Hoy' : d.letra}}</span>
+                <span class="dia-num">{{d.numero}}</span>
               </th>
+              <th>Avance</th>
+              <th title="% de incumplimiento">Incumpl.</th>
             </tr>
           </thead>
 
           <tbody *ngFor="let g of p.grupos; let gi = index; trackBy: trackByIndex">
-            <!-- Fila de grupo -->
-            <tr class="pc-grupo" *ngIf="resumenGrupo(g) as rg">
-              <td class="pc-fijo pc-grupo-titulo" colspan="3">
-                <div class="pc-grupo-contenido">
-                  <span class="pc-grupo-num">{{gi + 1}}</span>
-                  <input class="pc-input-grupo" [(ngModel)]="g.titulo" [readonly]="!puedeEditarEstructura"
-                         (change)="notificar()" placeholder="Nombre de la gestión">
-                  <button type="button" class="pc-btn-link" *ngIf="puedeEditarEstructura" (click)="agregarActividad(g)">
-                    <i class="fa fa-plus"></i> Actividad
-                  </button>
+            <!-- Gestión -->
+            <tr class="fila-grupo" *ngIf="resumenGrupo(g) as rg">
+              <td class="fijo-1" colspan="2">
+                <div class="grupo-cabecera">
+                  <b class="grupo-num">{{gi + 1}}</b>
+                  <input class="grupo-nombre" [(ngModel)]="g.titulo" [readonly]="!puedeEditarEstructura"
+                         (change)="notificar()" placeholder="Nombre de la gestión" aria-label="Nombre de la gestión">
+                  <button type="button" class="pc-link" *ngIf="puedeEditarEstructura" (click)="agregarActividad(g)"><i class="fa fa-plus"></i> Actividad</button>
+                  <button type="button" class="btn-del" *ngIf="puedeEditarEstructura" title="Eliminar gestión" (click)="quitarGrupo(gi)"><i class="fa fa-trash-o"></i></button>
                 </div>
               </td>
-              <td class="pc-grupo-relleno" [attr.colspan]="dias.length"></td>
-              <td class="pc-num-tot">{{rg.programadas}}</td>
-              <td class="pc-num-tot">{{rg.cumplidas}}</td>
-              <td class="pc-num-tot pc-td-ok">{{pct(rg.cumplidas, rg.programadas)}}</td>
-              <td class="pc-num-tot pc-td-nr">{{pct(rg.noRealizadas, rg.programadas)}}</td>
-              <td class="pc-col-acc">
-                <button type="button" class="pc-btn-icono" *ngIf="puedeEditarEstructura" title="Eliminar gestión" (click)="quitarGrupo(gi)">
-                  <i class="fa fa-trash-o"></i>
-                </button>
-              </td>
+              <td class="grupo-cantidad">{{g.actividades.length}} {{g.actividades.length === 1 ? 'actividad' : 'actividades'}}</td>
+              <td [attr.colspan]="dias.length"></td>
+              <td class="grupo-pct"><span class="pct" [ngClass]="claseSemaforo(pctNum(rg.cumplidas, rg))">{{rg.programadas ? rg.cumplidas + '/' + rg.programadas + ' · ' + pct(rg.cumplidas, rg.programadas) : 'Sin programar'}}</span></td>
+              <td class="col-inc" [class.con-inc]="rg.noRealizadas">{{rg.programadas ? pct(rg.noRealizadas, rg.programadas) : '-'}}</td>
             </tr>
 
             <!-- Actividades -->
-            <tr class="pc-fila" *ngFor="let a of g.actividades; let ai = index; trackBy: trackByIndex">
-              <td class="pc-fijo pc-col-num pc-codigo">{{gi + 1}}.{{ai + 1}}</td>
-              <td class="pc-fijo pc-col-act">
-                <input class="pc-input-plano" [(ngModel)]="a.nombre" [readonly]="!puedeEditarEstructura"
-                       (change)="notificar()" placeholder="Actividad">
+            <tr class="fila-act" *ngFor="let a of g.actividades; let ai = index; trackBy: trackByIndex">
+              <td class="col-num fijo-1">{{gi + 1}}.{{ai + 1}}</td>
+              <td class="col-act fijo-2">
+                <span *ngIf="!puedeEditarEstructura" class="act-nombre" [title]="a.nombre">{{a.nombre}}</span>
+                <div *ngIf="puedeEditarEstructura" class="edit-act">
+                  <input type="text" [(ngModel)]="a.nombre" (change)="notificar()" placeholder="Actividad" [title]="a.nombre" aria-label="Nombre de la actividad">
+                  <button type="button" class="btn-del btn-habiles" title="Programar todos los días hábiles" (click)="programarHabiles(a)"><i class="fa fa-magic"></i></button>
+                  <button type="button" class="btn-del" title="Eliminar actividad" (click)="quitarActividad(g, ai)"><i class="fa fa-trash-o"></i></button>
+                </div>
               </td>
-              <td class="pc-fijo pc-col-frec">
-                <select *ngIf="puedeEditarEstructura" class="pc-select-frec" [(ngModel)]="a.frecuencia" (change)="notificar()">
-                  <option *ngFor="let f of opcionesFrecuencia(a)" [value]="f">{{f}}</option>
+              <td class="col-frec">
+                <span *ngIf="!puedeEditarEstructura" class="frec-chip" [class.frec-verde]="esSegunNecesidad(a)">{{etiquetaFrecuencia(a.frecuencia)}}</span>
+                <select *ngIf="puedeEditarEstructura" class="sel-frec" [class.frec-verde]="esSegunNecesidad(a)" [(ngModel)]="a.frecuencia"
+                        (change)="notificar()" [attr.aria-label]="'Frecuencia de ' + a.nombre">
+                  <option *ngFor="let f of opcionesFrecuencia(a)" [value]="f">{{etiquetaFrecuencia(f)}}</option>
                 </select>
-                <span *ngIf="!puedeEditarEstructura" class="pc-frec-texto">{{a.frecuencia || '—'}}</span>
               </td>
-              <td class="pc-dia" *ngFor="let d of dias"
-                  [ngClass]="claseDia(a.dias[d.numero])"
-                  [class.pc-finde]="d.finDeSemana"
-                  [class.pc-feriado]="esFeriado(d.numero)"
-                  [class.pc-hoy]="d.hoy"
-                  [class.pc-bloqueada]="!puedeMarcar(a.dias[d.numero] || '') || !herramientas.length"
-                  (mousedown)="iniciarPintado($event, a, d.numero)"
-                  (mouseenter)="continuarPintado(a, d.numero)">{{textoDia(a.dias[d.numero])}}</td>
+              <td class="celda" *ngFor="let d of dias"
+                  [class.dia-rojo]="d.finDeSemana || esFeriado(d.numero)"
+                  [class.dia-hoy]="d.hoy"
+                  [class.clicable]="celdaClicable(a, d.numero)"
+                  [class.vacia]="!a.dias[d.numero]"
+                  [title]="tituloDia(a, d.numero)"
+                  (mousedown)="iniciarPintado($event, a, d.numero, (gi + 1) + '.' + (ai + 1))"
+                  (mouseenter)="continuarPintado(a, d.numero)">
+                <span class="marca" *ngIf="a.dias[d.numero]" [ngClass]="claseMarca(a, d.numero)">
+                  <i *ngIf="a.dias[d.numero] === '1'" class="fa fa-check" aria-hidden="true"></i>
+                  <i *ngIf="a.dias[d.numero] === 'NR'" class="fa fa-times" aria-hidden="true"></i>
+                  <ng-container *ngIf="a.dias[d.numero] === 'NA'">NA</ng-container>
+                  <em class="marca-clip" *ngIf="adjuntosDia(a, d.numero)" aria-hidden="true"></em>
+                </span>
+              </td>
               <ng-container *ngIf="resumenActividad(a) as ra">
-                <td class="pc-num-tot">{{ra.programadas}}</td>
-                <td class="pc-num-tot">{{ra.cumplidas}}</td>
-                <td class="pc-num-tot pc-td-ok">{{pct(ra.cumplidas, ra.programadas)}}</td>
-                <td class="pc-num-tot pc-td-nr">{{pct(ra.noRealizadas, ra.programadas)}}</td>
+                <td class="col-avance">
+                  <div class="avance" *ngIf="ra.programadas">
+                    <div class="pc-barra"><i [ngClass]="claseSemaforo(pctNum(ra.cumplidas, ra))" [style.width.%]="pctNum(ra.cumplidas, ra)"></i></div>
+                    <span class="avance-texto">{{ra.cumplidas}}/{{ra.programadas}}</span>
+                    <span class="avance-pct" [ngClass]="'txt-' + claseSemaforo(pctNum(ra.cumplidas, ra))">{{pct(ra.cumplidas, ra.programadas)}}</span>
+                  </div>
+                  <span class="avance-vacio" *ngIf="!ra.programadas">Sin programar</span>
+                </td>
+                <td class="col-inc" [class.con-inc]="ra.noRealizadas">{{ra.programadas ? pct(ra.noRealizadas, ra.programadas) : '-'}}</td>
               </ng-container>
-              <td class="pc-col-acc pc-acciones-fila">
-                <ng-container *ngIf="puedeEditarEstructura">
-                  <button type="button" class="pc-btn-icono pc-btn-icono-azul" title="Programar días hábiles" (click)="programarHabiles(a)">
-                    <i class="fa fa-magic"></i>
-                  </button>
-                  <button type="button" class="pc-btn-icono" title="Quitar actividad" (click)="quitarActividad(g, ai)">
-                    <i class="fa fa-trash-o"></i>
-                  </button>
-                </ng-container>
-              </td>
             </tr>
 
-            <tr class="pc-fila" *ngIf="!g.actividades.length">
-              <td class="pc-fijo pc-sin-act" colspan="3">Sin actividades en esta gestión.</td>
-              <td [attr.colspan]="dias.length + 5"></td>
+            <tr class="fila-act" *ngIf="!g.actividades.length">
+              <td class="sin-act" [attr.colspan]="dias.length + 5">Sin actividades en esta gestión.</td>
             </tr>
           </tbody>
 
           <tfoot *ngIf="resumenTotal() as t">
             <tr>
-              <td class="pc-fijo pc-total-label" colspan="3">TOTAL GC</td>
-              <td class="pc-total-relleno" [attr.colspan]="dias.length"></td>
-              <td class="pc-num-tot">{{t.programadas}}</td>
-              <td class="pc-num-tot">{{t.cumplidas}}</td>
-              <td class="pc-num-tot pc-td-ok">{{pct(t.cumplidas, t.programadas)}}</td>
-              <td class="pc-num-tot pc-td-nr">{{pct(t.noRealizadas, t.programadas)}}</td>
-              <td class="pc-col-acc"></td>
+              <td class="fijo-1" colspan="2">Total GC</td>
+              <td></td>
+              <td [attr.colspan]="dias.length"></td>
+              <td>{{t.programadas ? t.cumplidas + '/' + t.programadas + ' · ' + pct(t.cumplidas, t.programadas) : '-'}}</td>
+              <td [class.con-inc]="t.noRealizadas">{{t.programadas ? pct(t.noRealizadas, t.programadas) : '-'}}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-
-      <div class="pc-pie">
-        <span>Elaborado por: <strong>{{p.elaboradoPor || '—'}}</strong></span>
-        <button type="button" class="pc-btn-link" *ngIf="p.historial.length" (click)="verHistorial = !verHistorial">
-          <i class="fa fa-history"></i> Historial ({{p.historial.length}})
-          <i class="fa" [ngClass]="verHistorial ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-        </button>
-        <span>{{p.codigo}} · Versión {{p.version}}</span>
-      </div>
-
-      <ul class="pc-historial" *ngIf="verHistorial">
-        <li *ngFor="let h of p.historial.slice().reverse()">
-          <span class="pc-hist-fecha">{{h.fecha | date:'dd/MM/yyyy HH:mm'}}</span>
-          <strong>{{h.accion}}</strong>
-          <span class="pc-hist-usuario">· {{h.usuario}}</span>
-          <em *ngIf="h.comentario">"{{h.comentario}}"</em>
-        </li>
-      </ul>
     </div>
 
+    <!-- Pie y leyenda -->
+    <div class="pc-pie">
+      <button type="button" class="pc-link" *ngIf="puedeEditarEstructura" (click)="agregarGrupo()"><i class="fa fa-plus"></i> Agregar gestión</button>
+      <button type="button" class="pc-link" *ngIf="p.historial.length" (click)="verHistorial = !verHistorial">
+        <i class="fa fa-history"></i> Historial ({{p.historial.length}}) <i class="fa" [ngClass]="verHistorial ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+      </button>
+      <div class="pc-doc">Código: {{p.codigo}} · Versión: {{p.version}} · Elaborado por: {{p.elaboradoPor || '—'}}</div>
+      <div class="pc-leyenda">
+        <span><i class="marca m-azul"></i> Programado</span>
+        <span><i class="marca m-verde"></i> Según necesidad</span>
+        <span><i class="marca m-azul hecho"><b class="fa fa-check"></b></i> Cumplida</span>
+        <span><i class="marca m-azul nohecho"><b class="fa fa-times"></b></i> No realizada</span>
+        <span><i class="marca m-na">NA</i> No aplica</span>
+        <span><i class="marca m-azul"><em class="marca-clip"></em></i> Con adjuntos</span>
+        <span><i class="ley-rojo"></i> Fin de semana o feriado</span>
+        <span><i class="ley-hoy"></i> Hoy</span>
+      </div>
+    </div>
+
+    <ul class="pc-historial" *ngIf="verHistorial">
+      <li *ngFor="let h of p.historial.slice().reverse()">
+        <span>{{h.fecha | date:'dd/MM/yyyy HH:mm'}}</span> <strong>{{h.accion}}</strong> · {{h.usuario}}
+        <em *ngIf="h.comentario">"{{h.comentario}}"</em>
+      </li>
+    </ul>
   </ng-container>
 
-  <!-- Popup de confirmación -->
-  <div class="pc-modal-fondo" *ngIf="confirmacion" (click)="cancelarConfirmacion()">
-    <div class="pc-modal" (click)="$event.stopPropagation()">
-      <div class="pc-modal-header" [ngClass]="'pc-modal-' + confirmacion.tipo">
-        <h4>{{confirmacion.titulo}}</h4>
-        <button type="button" class="pc-modal-cerrar" (click)="cancelarConfirmacion()">&times;</button>
+  <!-- ===================== Popup de registro ===================== -->
+  <div class="pc-modal-fondo" *ngIf="modal" (mousedown)="clickFondoModal($event)">
+    <div class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pc-modal-titulo">
+      <header class="pc-modal-cab">
+        <div class="pc-modal-cab-texto">
+          <span class="pc-modal-kicker">{{modal.soloLectura ? 'Detalle del registro' : 'Registrar actividad'}} · Calidad</span>
+          <h6 id="pc-modal-titulo">{{modal.codigo}} {{modal.actividad.nombre}}</h6>
+          <p><i class="fa fa-calendar" aria-hidden="true"></i> {{modal.fechaTexto}}</p>
+        </div>
+        <button type="button" class="pc-modal-cerrar" (click)="cancelarRegistro()" [disabled]="subiendo || guardandoRegistro" title="Cerrar" aria-label="Cerrar">
+          <i class="fa fa-times"></i>
+        </button>
+      </header>
+
+      <div class="pc-modal-cuerpo">
+        <!-- Cumplimiento -->
+        <div class="pc-campo">
+          <span class="pc-campo-titulo">
+            Cumplimiento
+            <button type="button" class="pc-link pc-quitar-cump" *ngIf="!modal.soloLectura && modal.valor !== 'P'" (click)="elegirCumplimiento('P')">
+              <i class="fa fa-eraser" aria-hidden="true"></i> Quitar cumplimiento
+            </button>
+          </span>
+          <div class="pc-niveles" role="radiogroup" aria-label="Cumplimiento">
+            <button type="button" role="radio" *ngFor="let n of niveles" class="pc-nivel" [ngClass]="'nivel-' + n.valor"
+                    [class.activo]="modal.valor === n.valor" [attr.aria-checked]="modal.valor === n.valor"
+                    [disabled]="modal.soloLectura" (click)="elegirCumplimiento(n.valor)">
+              <strong>{{n.pct}}</strong>
+              <span>{{n.etiqueta}}</span>
+            </button>
+          </div>
+          <p class="pc-sin-cump" *ngIf="modal.valor === 'P'">
+            <i class="fa fa-info-circle" aria-hidden="true"></i> Sin cumplimiento marcado.<ng-container *ngIf="!modal.soloLectura"> Al guardar, el día queda como programado (no cuenta como realizado).</ng-container>
+          </p>
+        </div>
+
+        <!-- Observación -->
+        <label class="pc-campo">
+          <span class="pc-campo-titulo">Observación</span>
+          <textarea rows="2" placeholder="Opcional" [(ngModel)]="modal.observacion" [disabled]="modal.soloLectura"></textarea>
+        </label>
+
+        <!-- Adjuntos -->
+        <div class="pc-campo">
+          <span class="pc-campo-titulo">Respaldos adjuntos</span>
+          <ul class="pc-adjuntos" *ngIf="modal.adjuntos.length">
+            <li *ngFor="let ad of modal.adjuntos">
+              <i class="fa" [ngClass]="iconoArchivo(ad)" aria-hidden="true"></i>
+              <a [href]="ad.url" target="_blank" rel="noopener" [title]="ad.nombre">{{ad.nombre}}</a>
+              <span class="pc-adj-tam">{{tamanoTexto(ad.tamano)}}</span>
+              <button *ngIf="!modal.soloLectura" type="button" class="btn-del" title="Quitar archivo" (click)="quitarAdjunto(ad)"><i class="fa fa-trash-o"></i></button>
+            </li>
+          </ul>
+          <p class="pc-sin-adj" *ngIf="!modal.adjuntos.length && modal.soloLectura">Sin archivos adjuntos.</p>
+
+          <label class="pc-subir" *ngIf="!modal.soloLectura" [class.ocupado]="subiendo">
+            <input type="file" multiple [disabled]="subiendo" (change)="seleccionarArchivos($event)">
+            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+            <span>
+              <b>Adjuntar archivos</b>
+              <small>Excel, PDF, Word, imágenes o lo que necesites · máx. 20 MB c/u</small>
+            </span>
+          </label>
+          <div class="pc-subiendo" *ngIf="subiendo"><div class="pc-spinner"></div> {{textoSubida}}</div>
+        </div>
+
+        <div class="pc-aviso-error" *ngIf="errorModal" role="alert"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{errorModal}}</div>
+
+        <p class="pc-modal-autor" *ngIf="modal.registradoPor">
+          Registrado por <b>{{modal.registradoPor}}</b>
+          <ng-container *ngIf="modal.fechaRegistro"> el {{modal.fechaRegistro | date:'dd/MM/yyyy HH:mm'}}</ng-container>
+        </p>
       </div>
-      <div class="pc-modal-body">
-        <p>{{confirmacion.mensaje}}</p>
+
+      <footer class="pc-modal-pie">
+        <button type="button" class="pc-btn peligro" *ngIf="!modal.soloLectura && modal.existente" (click)="solicitarQuitarRegistro()" [disabled]="subiendo || guardandoRegistro">
+          <i class="fa fa-eraser"></i> Quitar registro
+        </button>
+        <span class="pc-modal-espacio"></span>
+        <button type="button" class="pc-btn" (click)="cancelarRegistro()" [disabled]="subiendo || guardandoRegistro">{{modal.soloLectura ? 'Cerrar' : 'Cancelar'}}</button>
+        <button type="button" class="pc-btn primario" *ngIf="!modal.soloLectura" (click)="guardarRegistro()" [disabled]="subiendo || guardandoRegistro">
+          <i class="fa fa-check"></i> {{guardandoRegistro ? 'Guardando...' : 'Guardar registro'}}
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== Popup de confirmación ===================== -->
+  <div class="pc-modal-fondo pc-confirmar" *ngIf="confirmacion" (click)="cancelarConfirmacion()">
+    <div class="pc-modal pc-modal-chico" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="pc-modal-cab">
+        <div class="pc-modal-cab-texto"><h6>{{confirmacion.titulo}}</h6></div>
+        <button type="button" class="pc-modal-cerrar" (click)="cancelarConfirmacion()" aria-label="Cerrar"><i class="fa fa-times"></i></button>
+      </header>
+      <div class="pc-modal-cuerpo">
+        <p class="pc-confirmar-texto">{{confirmacion.mensaje}}</p>
         <label class="pc-campo" *ngIf="confirmacion.pedirComentario">
-          <span>Comentario (opcional)</span>
-          <textarea class="pc-control pc-textarea" rows="3" [(ngModel)]="comentarioConfirmacion"
-                    placeholder="Ej: corregir frecuencia de reuniones"></textarea>
+          <span class="pc-campo-titulo">Comentario</span>
+          <textarea rows="3" [(ngModel)]="comentarioConfirmacion" placeholder="Opcional"></textarea>
         </label>
       </div>
-      <div class="pc-modal-footer">
-        <button type="button" class="pc-btn pc-btn-secundario" (click)="cancelarConfirmacion()">Cancelar</button>
-        <button type="button" class="pc-btn" [ngClass]="'pc-btn-' + confirmacion.tipo" (click)="aceptarConfirmacion()">
-          {{confirmacion.textoBoton}}
-        </button>
-      </div>
+      <footer class="pc-modal-pie">
+        <span class="pc-modal-espacio"></span>
+        <button type="button" class="pc-btn" (click)="cancelarConfirmacion()">Cancelar</button>
+        <button type="button" class="pc-btn" [ngClass]="confirmacion.tipo" (click)="aceptarConfirmacion()">{{confirmacion.textoBoton}}</button>
+      </footer>
     </div>
   </div>
 </section>

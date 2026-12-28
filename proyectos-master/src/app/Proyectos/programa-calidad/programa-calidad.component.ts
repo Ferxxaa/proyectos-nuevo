@@ -1,6 +1,8 @@
 import { Component, EventEmitter, HostListener, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { firestoreDB } from '../../firebase-init';
 import { getFeriadosChile } from '../estadisticas-hh/control-asistencia.component';
+// Misma subida a Firebase Storage que usa el Programa SSO/MA
+import { AdjuntoRegistro, TAMANO_MAXIMO_ADJUNTO, subirAdjunto, borrarAdjunto } from '../programa-sso/programa-registro';
 
 const COLECCION_PROGRAMA = 'programaCalidad';
 
@@ -12,10 +14,20 @@ export type FasePrograma = 'borrador' | 'pendiente' | 'validado';
 
 export type EstadoGuardado = '' | 'pendiente' | 'guardando' | 'guardado' | 'error';
 
+/** Registro de un día (igual que el Programa SSO): respaldos, observación y quién lo hizo. El cumplimiento va en "dias". */
+export interface RegistroCalidad {
+  observacion: string;
+  adjuntos: AdjuntoRegistro[];
+  registradoPor: string;
+  fechaRegistro: string;
+}
+
 export interface ActividadCalidad {
   nombre: string;
   frecuencia: string;
   dias: { [dia: number]: EstadoDia };
+  registros?: { [dia: number]: RegistroCalidad };
+  adjuntos?: AdjuntoRegistro[];   // versión anterior (por actividad): solo se conserva
 }
 
 export interface GrupoCalidad {
@@ -77,6 +89,22 @@ interface Confirmacion {
   accion: (comentario: string) => void;
 }
 
+/** Popup de registro de un día. */
+interface ModalRegistro {
+  programa: ProgramaCalidad;
+  actividad: ActividadCalidad;
+  dia: number;
+  codigo: string;
+  fechaTexto: string;
+  soloLectura: boolean;
+  existente: boolean;
+  valor: EstadoDia;          // '1' cumplida · 'NR' no realizada · 'P' sin marcar
+  observacion: string;
+  adjuntos: AdjuntoRegistro[];
+  registradoPor: string;
+  fechaRegistro: string;
+}
+
 @Component({
   selector: 'app-programa-calidad',
   templateUrl: './programa-calidad.component.html',
@@ -109,16 +137,23 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
   comentarioConfirmacion = '';
   verHistorial = false;
 
-  private readonly herrProgramacion: HerramientaDia[] = [
-    { valor: 'P', etiqueta: 'Programada', texto: '', clase: 'dia-p', icono: '' },
-    { valor: 'NA', etiqueta: 'No aplica', texto: 'NA', clase: 'dia-na', icono: '' },
-    { valor: '', etiqueta: 'Borrar', texto: '', clase: 'dia-borrar', icono: 'fa-eraser' }
+  // Popup de registro
+  modal: ModalRegistro = null;
+  errorModal = '';
+  subiendo = 0;
+  textoSubida = '';
+  guardandoRegistro = false;
+  private adjNuevos: AdjuntoRegistro[] = [];     // subidos en este popup (se borran si se cancela)
+  private adjQuitados: AdjuntoRegistro[] = [];   // existentes que se quitan al guardar
+  readonly niveles = [
+    { valor: '1', pct: '100%', etiqueta: 'Cumplida' },
+    { valor: 'NR', pct: '0%', etiqueta: 'No realizada' }
   ];
 
-  private readonly herrControl: HerramientaDia[] = [
-    { valor: '1', etiqueta: 'Cumplida', texto: '1', clase: 'dia-ok', icono: '' },
-    { valor: 'NR', etiqueta: 'No realizada', texto: 'NR', clase: 'dia-nr', icono: '' },
-    { valor: 'P', etiqueta: 'Pendiente', texto: '', clase: 'dia-p', icono: '' }
+  private readonly herrProgramacion: HerramientaDia[] = [
+    { valor: 'P', etiqueta: 'Programada', texto: '', clase: 'm-azul', icono: '' },
+    { valor: 'NA', etiqueta: 'No aplica', texto: 'NA', clase: 'm-na', icono: '' },
+    { valor: '', etiqueta: 'Borrar', texto: '', clase: 'dia-borrar', icono: 'fa-eraser' }
   ];
 
   readonly frecuencias: string[] = [
@@ -137,7 +172,9 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
   ];
 
-  private pintando = false;
+  private readonly nombresDia = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+  pintando = false;
   private valorArrastre: EstadoDia = '';
   private timerGuardado: any = null;
   private programaPorGuardar: ProgramaCalidad = null;
@@ -162,6 +199,7 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.descartarRegistro();
     this.guardarPendiente();
   }
 
@@ -179,9 +217,7 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
 
   get herramientas(): HerramientaDia[] {
     if (!this.programaActual || this.soloLectura) { return []; }
-    if (this.programaActual.estado === 'borrador') { return this.herrProgramacion; }
-    if (this.programaActual.estado === 'validado') { return this.herrControl; }
-    return [];
+    return this.programaActual.estado === 'borrador' ? this.herrProgramacion : [];
   }
 
   /** En programación se marca cualquier día; ya validado, solo los días programados. */
@@ -208,6 +244,8 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
 
   private cargar(): void {
     this.programas = [];
+    this.descartarRegistro();
+    this.confirmacion = null;
     this.setActual(null);
     this.mesSeleccionado = this.mesHoy();
     this.anio = new Date().getFullYear();
@@ -265,6 +303,19 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     if (!d.grupos) { d.grupos = []; }
     if (!d.estado) { d.estado = 'borrador'; }
     if (!d.historial) { d.historial = []; }
+    // Evidencia guardada con la versión anterior del popup: pasa al registro del día
+    d.grupos.forEach((g: any) => (g.actividades || []).forEach((a: any) => {
+      if (!a.dias) { a.dias = {}; }
+      Object.keys(a.evidencias || {}).forEach(dia => {
+        const lista: any[] = a.evidencias[dia] || [];
+        if (!lista.length) { return; }
+        if (!a.registros) { a.registros = {}; }
+        if (!a.registros[dia]) {
+          a.registros[dia] = { observacion: '', adjuntos: lista, registradoPor: lista[0].subidoPor || '', fechaRegistro: lista[0].fecha || '' };
+        }
+      });
+      delete a.evidencias;
+    }));
     if (!d.programadoPor) { d.programadoPor = ''; }
     if (!d.fechaProgramado) { d.fechaProgramado = ''; }
     if (!d.validadoPor) { d.validadoPor = ''; }
@@ -272,10 +323,16 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     return d as ProgramaCalidad;
   }
 
-  guardarAhora(): void {
-    if (!this.programaActual) { return; }
-    this.programaPorGuardar = this.programaActual;
-    this.guardarPendiente();
+  /** Guarda al tiro; devuelve true si quedó en Firestore. */
+  guardarAhora(): Promise<boolean> {
+    return this.guardarPrograma(this.programaActual);
+  }
+
+  private guardarPrograma(programa: ProgramaCalidad): Promise<boolean> {
+    if (!programa) { return Promise.resolve(false); }
+    if (this.programaPorGuardar && this.programaPorGuardar !== programa) { this.guardarPendiente(); }
+    this.programaPorGuardar = programa;
+    return this.guardarPendiente();
   }
 
   private programarGuardado(): void {
@@ -289,16 +346,16 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     this.timerGuardado = setTimeout(() => this.guardarPendiente(), 1200);
   }
 
-  private guardarPendiente(): void {
+  private guardarPendiente(): Promise<boolean> {
     clearTimeout(this.timerGuardado);
     this.timerGuardado = null;
     const programa = this.programaPorGuardar;
     this.programaPorGuardar = null;
-    if (!programa) { return; }
+    if (!programa) { return Promise.resolve(false); }
 
     if (!this.tieneId) {
       this.mostrarError('No se guardó', 'el componente no recibió [idSubProyecto]. Copia en <app-programa-calidad> los mismos atributos que tiene <app-programa-sso>.');
-      return;
+      return Promise.resolve(false);
     }
 
     const id = String(this.idSubProyecto);
@@ -314,17 +371,21 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
       escritura = firestoreDB.collection(COLECCION_PROGRAMA).doc(`${id}_${programa.mes}`).set(datos);
     } catch (err) {
       this.mostrarError('No se pudo conectar a Firestore', err);
-      return;
+      return Promise.resolve(false);
     }
-    escritura
+    return escritura
       .then(() => this.zone.run(() => {
         if (this.estadoGuardado === 'guardando') {
           this.estadoGuardado = 'guardado';
           // como en el Programa SSO: el aviso "Guardado" se oculta solo
           setTimeout(() => { if (this.estadoGuardado === 'guardado') { this.estadoGuardado = ''; } }, 2500);
         }
+        return true;
       }))
-      .catch((err: any) => this.zone.run(() => this.mostrarError('Error al guardar en Firestore', err)));
+      .catch((err: any) => this.zone.run(() => {
+        this.mostrarError('Error al guardar en Firestore', err);
+        return false;
+      }));
   }
 
   // ===== Programas / meses =====
@@ -388,8 +449,7 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
   }
 
   private ajustarHerramienta(): void {
-    const fase = this.programaActual ? this.programaActual.estado : 'borrador';
-    this.herramienta = fase === 'validado' ? '1' : 'P';
+    this.herramienta = 'P';
   }
 
   /** Copia actividades y datos del último programa (sin marcas); si no hay, usa la plantilla base. */
@@ -567,14 +627,18 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
   quitarGrupo(index: number): void {
     if (!this.puedeEditarEstructura) { return; }
     const grupo = this.programaActual.grupos[index];
+    const archivos: AdjuntoRegistro[] = [];
+    grupo.actividades.forEach(a => this.archivosDe(a).forEach(x => archivos.push(x)));
     const quitar = () => {
       this.programaActual.grupos.splice(index, 1);
       this.notificar();
+      this.borrarArchivosTrasGuardar(archivos);
     };
     if (!grupo.actividades.length) { quitar(); return; }
     this.abrirConfirmacion({
       titulo: 'Eliminar gestión',
-      mensaje: `Se eliminará "${grupo.titulo}" junto con sus ${grupo.actividades.length} actividades.`,
+      mensaje: `Se eliminará "${grupo.titulo}" junto con sus ${grupo.actividades.length} actividades`
+        + (archivos.length ? ` y sus ${archivos.length} archivo(s) adjunto(s).` : '.'),
       textoBoton: 'Eliminar',
       tipo: 'peligro',
       pedirComentario: false,
@@ -590,8 +654,251 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
 
   quitarActividad(grupo: GrupoCalidad, index: number): void {
     if (!this.puedeEditarEstructura) { return; }
-    grupo.actividades.splice(index, 1);
-    this.notificar();
+    const archivos = this.archivosDe(grupo.actividades[index]);
+    const quitar = () => {
+      grupo.actividades.splice(index, 1);
+      this.notificar();
+      this.borrarArchivosTrasGuardar(archivos);
+    };
+    if (!archivos.length) { quitar(); return; }
+    this.abrirConfirmacion({
+      titulo: 'Eliminar actividad',
+      mensaje: `Se eliminará "${grupo.actividades[index].nombre}" junto con sus ${archivos.length} archivo(s) adjunto(s).`,
+      textoBoton: 'Eliminar',
+      tipo: 'peligro',
+      pedirComentario: false,
+      accion: () => quitar()
+    });
+  }
+
+  /** Los archivos se borran de Storage recién cuando el cambio quedó guardado en Firestore. */
+  private borrarArchivosTrasGuardar(archivos: AdjuntoRegistro[]): void {
+    if (!archivos.length) { return; }
+    this.guardarAhora().then(ok => {
+      if (ok) { archivos.forEach(x => borrarAdjunto(x)); }
+    });
+  }
+
+  // ===== Popup de registro (como el Programa SSO) =====
+
+  /** Registrar cumplimiento: solo con el programa validado. */
+  get enControl(): boolean {
+    return !this.soloLectura && !!this.programaActual && this.programaActual.estado === 'validado';
+  }
+
+  private registroDe(actividad: ActividadCalidad, dia: number): RegistroCalidad {
+    return (actividad.registros && actividad.registros[dia]) || null;
+  }
+
+  adjuntosDia(actividad: ActividadCalidad, dia: number): number {
+    const r = this.registroDe(actividad, dia);
+    return r && r.adjuntos ? r.adjuntos.length : 0;
+  }
+
+  /** Todos los archivos de la actividad en el mes. */
+  private archivosDe(actividad: ActividadCalidad): AdjuntoRegistro[] {
+    let res: AdjuntoRegistro[] = (actividad.adjuntos || []).slice();
+    Object.keys(actividad.registros || {}).forEach(k => {
+      const r = this.registroDe(actividad, Number(k));
+      if (r) { res = res.concat(r.adjuntos || []); }
+    });
+    return res;
+  }
+
+  private abrirRegistro(actividad: ActividadCalidad, dia: number, codigo: string): void {
+    const p = this.programaActual.mes.split('-');
+    const fecha = new Date(Number(p[0]), Number(p[1]) - 1, dia);
+    const r = this.registroDe(actividad, dia);
+    const actual = actividad.dias[dia] || 'P';
+    const existente = !!r || actual === '1' || actual === 'NR';
+    this.adjNuevos = [];
+    this.adjQuitados = [];
+    this.errorModal = '';
+    this.modal = {
+      programa: this.programaActual, actividad, dia, codigo,
+      fechaTexto: `${this.nombresDia[fecha.getDay()]} ${dia} de ${this.meses[fecha.getMonth()].toLowerCase()} ${p[0]}`,
+      soloLectura: !this.enControl,
+      existente,
+      valor: existente || !this.enControl ? actual : '1',   // día nuevo: parte en 100%, como el SSO
+      observacion: r ? (r.observacion || '') : '',
+      adjuntos: r && r.adjuntos ? r.adjuntos.slice() : [],
+      registradoPor: r ? (r.registradoPor || '') : '',
+      fechaRegistro: r ? (r.fechaRegistro || '') : ''
+    };
+  }
+
+  /** Clic sobre el que ya está marcado lo quita (por si se marcó por error). */
+  elegirCumplimiento(valor: EstadoDia): void {
+    if (!this.modal || this.modal.soloLectura) { return; }
+    this.modal.valor = this.modal.valor === valor ? 'P' : valor;
+  }
+
+  cancelarRegistro(): void {
+    if (this.subiendo || this.guardandoRegistro) { return; }
+    this.descartarRegistro();
+  }
+
+  /** Cierra el popup y borra de Storage lo que se subió y no se guardó. */
+  private descartarRegistro(): void {
+    this.adjNuevos.forEach(x => borrarAdjunto(x));
+    this.cerrarRegistro();
+  }
+
+  private cerrarRegistro(): void {
+    this.adjNuevos = [];
+    this.adjQuitados = [];
+    this.modal = null;
+    this.errorModal = '';
+    this.subiendo = 0;
+    this.textoSubida = '';
+    this.guardandoRegistro = false;
+  }
+
+  clickFondoModal(ev: MouseEvent): void {
+    if (ev.target === ev.currentTarget) { this.cancelarRegistro(); }
+  }
+
+  @HostListener('document:keydown.escape')
+  escape(): void {
+    if (this.confirmacion) { this.cancelarConfirmacion(); return; }
+    if (this.modal) { this.cancelarRegistro(); }
+  }
+
+  guardarRegistro(): void {
+    const m = this.modal;
+    if (!m || m.soloLectura || this.subiendo || this.guardandoRegistro) { return; }
+    const observacion = (m.observacion || '').trim();
+    const vacio = m.valor === 'P' && !observacion && !m.adjuntos.length;
+    const registro: RegistroCalidad = vacio ? null : {
+      observacion, adjuntos: m.adjuntos.slice(), registradoPor: this.nombreUsuario(), fechaRegistro: new Date().toISOString()
+    };
+    this.aplicarRegistro(m, m.valor, registro, this.adjQuitados.slice());
+  }
+
+  solicitarQuitarRegistro(): void {
+    const m = this.modal;
+    if (!m || m.soloLectura) { return; }
+    this.abrirConfirmacion({
+      titulo: 'Quitar registro',
+      mensaje: `Se borran el cumplimiento, la observación y los archivos adjuntos del ${m.fechaTexto}.`,
+      textoBoton: 'Quitar registro',
+      tipo: 'peligro',
+      pedirComentario: false,
+      accion: () => {
+        const r = this.registroDe(m.actividad, m.dia);
+        this.aplicarRegistro(m, 'P', null, (r ? r.adjuntos || [] : []).concat(this.adjNuevos));
+      }
+    });
+  }
+
+  /** Deja el registro en el día y guarda. Los archivos se borran recién cuando quedó guardado; si falla, todo vuelve atrás. */
+  private aplicarRegistro(m: ModalRegistro, valor: EstadoDia, registro: RegistroCalidad, borrar: AdjuntoRegistro[]): void {
+    const a = m.actividad;
+    const valorAntes = a.dias[m.dia];
+    const registroAntes = this.registroDe(a, m.dia);
+    const poner = (v: EstadoDia, r: RegistroCalidad) => {
+      a.dias[m.dia] = v;
+      if (!a.registros) { a.registros = {}; }
+      if (r) { a.registros[m.dia] = r; } else { delete a.registros[m.dia]; }
+    };
+    poner(valor, registro);
+    this.errorModal = '';
+    this.guardandoRegistro = true;
+    this.guardarPrograma(m.programa).then(ok => {
+      if (ok) {
+        borrar.forEach(x => borrarAdjunto(x));
+        this.programasChange.emit(this.programas);
+        if (this.modal === m) { this.cerrarRegistro(); }
+        return;
+      }
+      poner(valorAntes, registroAntes);
+      if (this.modal === m) {
+        this.guardandoRegistro = false;
+        this.errorModal = 'No se pudo guardar el registro. Inténtalo de nuevo.';
+      }
+    });
+  }
+
+  seleccionarArchivos(ev: any): void {
+    const input = ev && ev.target;
+    const elegidos: File[] = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    if (input) { input.value = ''; }   // permite volver a elegir el mismo archivo
+    const m = this.modal;
+    if (!m || m.soloLectura || this.subiendo || this.guardandoRegistro || !elegidos.length) { return; }
+
+    const errores: string[] = [];
+    const archivos = elegidos.filter(f => {
+      if (f.size <= TAMANO_MAXIMO_ADJUNTO) { return true; }
+      errores.push(`"${f.name}" pesa más de 20 MB.`);
+      return false;
+    });
+    this.errorModal = errores.join(' ');
+    if (!archivos.length) { return; }
+
+    const base = `programas/${COLECCION_PROGRAMA}/${this.idSubProyecto}/${m.programa.mes}/${m.dia}/`;
+    this.subiendo = archivos.length;
+    let cadena: Promise<any> = Promise.resolve();
+    archivos.forEach((archivo, i) => {
+      cadena = cadena.then(() => {
+        if (this.modal !== m) { return null; }   // se cerró el popup
+        const avance = (pct: number) => this.zone.run(() => {
+          if (this.modal === m) { this.textoSubida = `Subiendo ${i + 1} de ${archivos.length}... ${Math.round(pct || 0)}%`; }
+        });
+        avance(0);
+        // Carpeta propia por archivo: dos con el mismo nombre no se pisan
+        const carpeta = base + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        return subirAdjunto(carpeta, archivo, avance).then((x: AdjuntoRegistro) => this.zone.run(() => {
+          if (this.modal !== m) { borrarAdjunto(x); return; }
+          const adjunto: AdjuntoRegistro = {
+            nombre: x.nombre || archivo.name, url: x.url || '', path: x.path || '', tipo: x.tipo || '', tamano: x.tamano || archivo.size
+          };
+          m.adjuntos.push(adjunto);
+          this.adjNuevos.push(adjunto);
+        }));
+      }).catch((err: any) => {
+        console.error('[programa-calidad] adjunto', err);
+        const codigo = String((err && (err.code || err.message)) || '');
+        errores.push(/unauthorized|permission/i.test(codigo)
+          ? `Firebase Storage no dio permiso para subir "${archivo.name}" (revisa las reglas de Storage).`
+          : `No se pudo subir "${archivo.name}"${codigo ? ' (' + codigo + ')' : ''}.`);
+      });
+    });
+    cadena.then(() => this.zone.run(() => {
+      if (this.modal !== m) { return; }
+      this.subiendo = 0;
+      this.textoSubida = '';
+      this.errorModal = errores.join(' ');
+    }));
+  }
+
+  quitarAdjunto(adjunto: AdjuntoRegistro): void {
+    const m = this.modal;
+    if (!m || m.soloLectura || this.guardandoRegistro) { return; }
+    m.adjuntos = m.adjuntos.filter(x => x !== adjunto);
+    const i = this.adjNuevos.indexOf(adjunto);
+    if (i >= 0) {
+      this.adjNuevos.splice(i, 1);
+      borrarAdjunto(adjunto);           // recién subido: se borra al tiro
+    } else {
+      this.adjQuitados.push(adjunto);   // ya guardado: se borra al guardar
+    }
+  }
+
+  iconoArchivo(adjunto: AdjuntoRegistro): string {
+    const n = (adjunto.nombre || '').toLowerCase();
+    if (/\.pdf$/.test(n)) { return 'fa-file-pdf-o'; }
+    if (/\.(xlsx?|xlsm|csv)$/.test(n)) { return 'fa-file-excel-o'; }
+    if (/\.(docx?|rtf|odt)$/.test(n)) { return 'fa-file-word-o'; }
+    if (/\.(pptx?)$/.test(n)) { return 'fa-file-powerpoint-o'; }
+    if (/\.(png|jpe?g|gif|bmp|webp|heic)$/.test(n)) { return 'fa-file-image-o'; }
+    if (/\.(zip|rar|7z)$/.test(n)) { return 'fa-file-archive-o'; }
+    return 'fa-file-o';
+  }
+
+  tamanoTexto(bytes: number): string {
+    if (!bytes) { return ''; }
+    if (bytes < 1024 * 1024) { return Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
+    return String(Math.round(bytes / 1024 / 1024 * 10) / 10).replace('.', ',') + ' MB';
   }
 
   /** Marca como programados todos los días hábiles vacíos (L-V, sin feriados). */
@@ -621,14 +928,13 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
 
   // ===== Pintado de celdas (clic o arrastre) =====
 
-  iniciarPintado(ev: MouseEvent, actividad: ActividadCalidad, dia: number): void {
-    if (ev.button !== 0) { return; }
-    const actual = actividad.dias[dia] || '';
-    if (!this.puedeMarcar(actual) || !this.herramientas.length) { return; }
+  iniciarPintado(ev: MouseEvent, actividad: ActividadCalidad, dia: number, codigo: string): void {
+    if (ev.button !== 0 || !this.celdaClicable(actividad, dia)) { return; }
     ev.preventDefault();
-    // Ya validado, "deshacer" vuelve a Programada; en programación, borra.
-    const base: EstadoDia = this.programaActual.estado === 'validado' ? 'P' : '';
-    this.valorArrastre = actual === this.herramienta ? base : this.herramienta;
+    // Validado: registrar. Con registro ya hecho: ver el detalle.
+    if (!this.puedeEditarEstructura || this.registroDe(actividad, dia)) { this.abrirRegistro(actividad, dia, codigo); return; }
+    const actual = actividad.dias[dia] || '';
+    this.valorArrastre = actual === this.herramienta ? '' : this.herramienta;
     this.pintando = true;
     this.aplicar(actividad, dia);
   }
@@ -639,14 +945,34 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
 
   @HostListener('document:mouseup')
   terminarPintado(): void {
-    if (this.pintando) {
-      this.pintando = false;
-      this.notificar();
-    }
+    if (!this.pintando) { return; }
+    this.pintando = false;
+    this.notificar();
+  }
+
+  celdaClicable(actividad: ActividadCalidad, dia: number): boolean {
+    const v = actividad.dias[dia] || '';
+    if (this.puedeEditarEstructura) { return true; }
+    if (this.enControl) { return this.puedeMarcar(v); }
+    return !!this.registroDe(actividad, dia);   // solo ver
+  }
+
+  tituloDia(actividad: ActividadCalidad, dia: number): string {
+    const v = actividad.dias[dia];
+    if (!v) { return ''; }
+    const textos: { [valor: string]: string } = { 'P': 'Programado', '1': 'Cumplida (100%)', 'NR': 'No realizada (0%)', 'NA': 'No aplica' };
+    let t = textos[v] || '';
+    const n = this.adjuntosDia(actividad, dia);
+    if (n) { t += ' · ' + n + (n === 1 ? ' adjunto' : ' adjuntos'); }
+    if (this.enControl && v !== 'NA') { t += v === 'P' ? ' — clic para registrar' : ' — clic para ver o editar'; }
+    else if (this.registroDe(actividad, dia)) { t += ' — clic para ver el detalle'; }
+    return t;
   }
 
   private aplicar(actividad: ActividadCalidad, dia: number): void {
     if (!this.puedeMarcar(actividad.dias[dia] || '')) { return; }
+    // Programa reabierto: los días con registro no se tocan, para no dejar archivos sueltos
+    if (this.registroDe(actividad, dia)) { return; }
     if (this.valorArrastre) {
       actividad.dias[dia] = this.valorArrastre;
     } else {
@@ -680,18 +1006,35 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     return base ? Math.round(valor * 100 / base) + '%' : 'NA';
   }
 
-  claseDia(valor: EstadoDia): string {
-    switch (valor) {
-      case 'P': return 'dia-p';
-      case '1': return 'dia-ok';
-      case 'NR': return 'dia-nr';
-      case 'NA': return 'dia-na';
-      default: return '';
-    }
+  pctNum(valor: number, r: ResumenCalidad): number {
+    return r.programadas ? Math.round(valor * 100 / r.programadas) : null;
   }
 
-  textoDia(valor: EstadoDia): string {
-    return valor === 'P' ? '' : (valor || '');
+  /** Sin frecuencia fija: se muestra en verde, como en el Programa SSO. */
+  esSegunNecesidad(actividad: ActividadCalidad): boolean {
+    return ['DIARIO', 'SEMANAL', 'MENSUAL'].indexOf(actividad.frecuencia) < 0;
+  }
+
+  etiquetaFrecuencia(frecuencia: string): string {
+    if (!frecuencia) { return '—'; }
+    if (frecuencia === 'SEGÚN EETT') { return 'Según EETT'; }
+    return frecuencia.charAt(0).toUpperCase() + frecuencia.slice(1).toLowerCase();
+  }
+
+  claseMarca(actividad: ActividadCalidad, dia: number): string {
+    const v = actividad.dias[dia];
+    if (v === 'NA') { return 'm-na'; }
+    return (this.esSegunNecesidad(actividad) ? 'm-verde' : 'm-azul') + (v === '1' ? ' hecho' : (v === 'NR' ? ' nohecho' : ''));
+  }
+
+  get textoGuardado(): string {
+    switch (this.estadoGuardado) {
+      case 'pendiente':
+      case 'guardando': return 'Guardando...';
+      case 'guardado': return 'Guardado';
+      case 'error': return 'Error al guardar';
+      default: return '';
+    }
   }
 
   textoEstado(fase: FasePrograma): string {
@@ -745,15 +1088,6 @@ export class ProgramaCalidadComponent implements OnChanges, OnDestroy {
     if (pct >= 90) { return 'pct-ok'; }
     if (pct >= 75) { return 'pct-medio'; }
     return 'pct-bajo';
-  }
-
-  textoFase(fase: FasePrograma): string {
-    switch (fase) {
-      case 'borrador': return 'En programación';
-      case 'pendiente': return 'Por validar';
-      case 'validado': return 'Validado';
-      default: return '';
-    }
   }
 
   nombreMes(mes: string): string {
